@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-01
+
 ### Added
 
 - **The Stop hook imports its own session's transcript.** After the
@@ -50,6 +52,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   brain. It also writes `src/logo.png` for the pdoc task and
   `assets/logo-md-256x256.png` for `scripts/generate_wiki.py`, which both
   expected and neither found.
+
+### Changed
+
+- **The lock moves to kgmodule-utils 0.33.0.** The floor stays at 0.30.2;
+  nothing here needs the newer API.
 
 ### Fixed
 

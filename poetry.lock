@@ -1603,14 +1603,14 @@ referencing = ">=0.31.0"
 
 [[package]]
 name = "kgmodule-utils"
-version = "0.30.2"
+version = "0.33.0"
 description = "Shared types, graph store, semantic index, and pipeline base for the KGModule SDK"
 optional = false
 python-versions = "<3.14,>=3.12"
 groups = ["main"]
 files = [
-    {file = "kgmodule_utils-0.30.2-py3-none-any.whl", hash = "sha256:3d5bf3eaff104a0f0457f0a9b2c7668bc9675c4499ee5ab7618378e6a971799f"},
-    {file = "kgmodule_utils-0.30.2.tar.gz", hash = "sha256:34dac1e1d90b4e82d3b6c2d21a631345d75954356ce23937c6ff72d3db228dee"},
+    {file = "kgmodule_utils-0.33.0-py3-none-any.whl", hash = "sha256:1553e61ab16153a8129e6a4a5103ec9102ca5fdee2085f6010b3f1c389edd81f"},
+    {file = "kgmodule_utils-0.33.0.tar.gz", hash = "sha256:c7a0f2404607cdfc4cfa0bf428c00609bef9845b9d1a071520bc628c9cf1b242"},
 ]
 
 [package.dependencies]
@@ -1630,7 +1630,6 @@ pdf = ["pymupdf (>=2.0)"]
 semantic = ["numpy (>=1.24.0)", "rich (>=13.0.0,<15.0.0)", "sentence-transformers (>=5.4.1)", "sqlite-vec (==0.1.9)", "torch (>=2.5.1)", "transformers (>=5.5.0,<6)"]
 sqlite-vec = ["sqlite-vec (==0.1.9)"]
 synthesis = ["anthropic (>=2.0.0)", "httpx (>=0.27.0)", "openai (>=1.30.0)", "pillow (>=13.0.0)"]
-synthesis-mflux = ["anthropic (>=2.0.0)", "httpx (>=0.27.0)", "mflux (>=0.9.0)", "openai (>=1.30.0)", "pillow (>=13.0.0)"]
 viz = ["pyvis (>=0.3.2)"]
 viz3d = ["numpy (>=1.24.0)"]
 viz3d-qt = ["PyQt5 (>=5.15.0)", "numpy (>=1.24.0)", "pyvista (>=0.44.0)", "quiltwright (>=0.17.0)"]
