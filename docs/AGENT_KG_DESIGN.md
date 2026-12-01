@@ -54,6 +54,9 @@ The UserProfile tree is populated by the **Agent Onboarding Skill** at first run
 | `Entity` | A named thing mentioned | `label`, `kind` (file/function/concept/person/project), `source` |
 | `Task` | A concrete action requested or completed | `description`, `status` (open/in_progress/completed/abandoned) |
 | `Summary` | A compression of a pruned subgraph | `text`, `covers_turns`, `created_at`, `pruning_pass` |
+| `Session` | An imported Claude Code session | `label` (title), `first_seen`, `last_seen`, cost, lines changed and models in `metadata` |
+| `Prompt` | A human prompt from a transcript | `text`, `turn_index`, `category` (intent) |
+| `Event` | A tool call or harness event from a transcript | `label` (tool), `category` (tool/interrupt/api_error/compact/hook), `status` (ok/error/denied/no_result/interrupted/cancelled) |
 
 ### Edge Types
 
@@ -69,6 +72,12 @@ The UserProfile tree is populated by the **Agent Onboarding Skill** at first run
 | `REFERENCES` | Turn → Entity/Topic | Explicit reference to prior context |
 | `COMPRESSED_INTO` | Turn → Summary | This turn was folded into a summary node |
 | `EXPANDS` | Summary → Topic/Entity | Summary covers these concepts |
+| `PART_OF` | Prompt -> Session, Event -> Prompt, Event -> Event | Imported structure: a prompt in its session, an event in its prompt, a subagent's event under the `Agent` call |
+
+`Session`, `Prompt` and `Event` are written only by `agentkg import-transcripts`.
+Their ids come from the transcript, so a repeat import changes nothing. They are
+never embedded and pruning never reads them; `agentkg outcomes` reports on them
+with SQL.
 
 ### Properties Common to All Nodes
 - `embedding: list[float]` — sentence-transformer vector
