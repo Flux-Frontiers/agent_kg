@@ -6,6 +6,8 @@
 #   2. Every CONSOLIDATE_INTERVAL human exchanges, runs `agentkg prune`
 #      asynchronously to compress old turns into summaries
 #   3. Snapshots the graph asynchronously
+#   4. Imports this session's transcript as session, prompt and event nodes,
+#      asynchronously (`agentkg import-transcripts`)
 #
 # === INSTALL ===
 # In ~/.claude/settings.json (or .claude/settings.local.json):
@@ -142,7 +144,18 @@ if [ "$SINCE_LAST" -ge "$CONSOLIDATE_INTERVAL" ] && [ "$EXCHANGE_COUNT" -gt 0 ];
         ${SESSION_ID:+--session "$SESSION_ID"} >> "$STATE_DIR/hook.log" 2>&1 &
 fi
 
-# 4. Async snapshot
-"$AGENTKG" snapshot --repo "$REPO_ROOT" --label "session-end" 2>/dev/null &
+# 4. Async snapshot. Its summary must not reach stdout, which Claude Code
+#    reads as this hook's JSON reply.
+"$AGENTKG" snapshot --repo "$REPO_ROOT" --label "session-end" >/dev/null 2>&1 &
+
+# 5. Async transcript import into the same store. Ids come from the transcript,
+#    so each Stop re-reads the session and changes only what is new; a
+#    transcript whose size is unchanged since the last import is skipped. Each
+#    session is written in one short transaction, so the next prompt's ingest
+#    is not locked out.
+if [ -f "$TRANSCRIPT_PATH" ]; then
+    "$AGENTKG" import-transcripts "$TRANSCRIPT_PATH" --repo "$REPO_ROOT" \
+        >> "$STATE_DIR/hook.log" 2>&1 &
+fi
 
 echo "{}"

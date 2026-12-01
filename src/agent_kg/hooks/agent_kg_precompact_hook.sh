@@ -93,8 +93,9 @@ fi
 "$AGENTKG" prune --repo "$REPO_ROOT" --force \
     ${SESSION_ID:+--session "$SESSION_ID"} >> "$STATE_DIR/hook.log" 2>&1
 
-# Snapshot synchronously so the pre-compaction state is preserved
-"$AGENTKG" snapshot --repo "$REPO_ROOT" --label "pre-compact" 2>/dev/null
+# Snapshot synchronously so the pre-compaction state is preserved. Its summary
+# must not reach stdout, which Claude Code reads as this hook's JSON reply.
+"$AGENTKG" snapshot --repo "$REPO_ROOT" --label "pre-compact" >/dev/null 2>&1
 
 echo "[$(date '+%H:%M:%S')] PreCompact complete for session ${SESSION_ID:-unknown}" >> "$STATE_DIR/hook.log"
 

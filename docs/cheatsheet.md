@@ -322,6 +322,10 @@ Add to `.claude/settings.json`:
 - `PROMPT=$(jq -r '.prompt')` captures the **full** multiline prompt (not just the first line)
 - `--no-embed` keeps hooks fast — embeddings are populated during a later consolidate pass
 - The Stop hook snapshots instead of ingesting a synthetic turn
+- The Stop hook script that `agentkg install-hooks` deploys also runs
+  `agentkg import-transcripts` on its own session after every response, in the
+  background, logging to `~/.agentkg/hook_state/hook.log`; an unchanged
+  transcript is skipped
 
 ---
 
