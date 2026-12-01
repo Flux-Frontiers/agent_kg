@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The Stop hook imports its own session's transcript.** After the
+  ingest, prune and snapshot steps it runs `agentkg import-transcripts` on
+  the session's transcript in the background, into the same store, and logs
+  the result to `~/.agentkg/hook_state/hook.log`. An unchanged transcript is
+  skipped, so a session's event layer stays current without a separate
+  backfill. Takes effect after `agentkg install-hooks --force`.
 - **`agentkg outcomes`: a report on the imported sessions.** It prints
   Markdown with six sections: sessions per repo; tool failures by tool,
   repo, error kind and Bash program; permission denials by kind, tool and
@@ -46,6 +52,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   expected and neither found.
 
 ### Fixed
+
+- **The Stop and PreCompact hooks reply with JSON only.** `agentkg
+  snapshot` printed its summary to the hooks' stdout, which Claude Code reads
+  as the hook's JSON reply; the PreCompact hook printed it before its `{}`.
+  The snapshot's output now goes to `/dev/null`.
 
 - **CI installs one cuBLAS again.** The 0.14.1 lock was written by Poetry
   2.5.1, which marked the second `nvidia-cublas` and `nvidia-cuda-nvrtc`

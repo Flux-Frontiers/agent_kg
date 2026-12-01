@@ -384,7 +384,7 @@ AgentKG ships three Claude Code hook scripts that are deployed by the installer:
 | Hook | Script | What it does |
 |---|---|---|
 | `UserPromptSubmit` | `agent_kg_user_prompt_hook.sh` | Ingests each user turn with embeddings |
-| `Stop` | `agent_kg_stop_hook.sh` | Ingests assistant turn; runs `prune` async every 20 exchanges; snapshots |
+| `Stop` | `agent_kg_stop_hook.sh` | Ingests assistant turn; runs `prune` async every 20 exchanges; snapshots; imports the session's transcript async (`import-transcripts`) |
 | `PreCompact` | `agent_kg_precompact_hook.sh` | Runs `prune` + snapshot **synchronously** before context compaction — ensures no turns are lost |
 
 ### Install
@@ -416,7 +416,7 @@ fires when a `.agentkg/` directory is present.
 
 ```
 ~/.agentkg/hook_state/
-  hook.log                          # timestamped log of all hook activity
+  hook.log                          # timestamped log of all hook activity, including each transcript import
   <session_id>_last_consolidate     # exchange counter for periodic prune
 ```
 
