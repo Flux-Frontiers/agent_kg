@@ -173,7 +173,9 @@ def _load_agent(db_path: str, _max_nodes: int):
     nodes = [
         dict(r)
         for r in db.execute(
-            "SELECT * FROM nodes ORDER BY created_at DESC LIMIT ?", (_max_nodes,)
+            "SELECT * FROM nodes WHERE kind NOT IN ('session', 'prompt', 'event')"
+            " ORDER BY created_at DESC LIMIT ?",
+            (_max_nodes,),
         ).fetchall()
     ]
     node_ids = {n["id"] for n in nodes}

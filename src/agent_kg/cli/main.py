@@ -15,6 +15,7 @@ Commands:
   analyze  — Full Markdown analysis report
   sessions — List all sessions
   snapshot — Capture a snapshot
+  import-transcripts -- Import Claude Code transcripts as an event layer
   onboard      — Run the UserProfile onboarding interview
   profile      — Show the UserProfile
   profile-set  — Update identity fields / add profile nodes
@@ -27,6 +28,7 @@ from __future__ import annotations
 
 import getpass
 import os
+from datetime import UTC, datetime
 from pathlib import Path
 
 import click
@@ -303,6 +305,75 @@ def stats(repo: str, person: str) -> None:
             for name, count in sorted(counts.items()):
                 click.echo(f"    {name:15} {count}")
     kg.close()
+
+
+@cli.command("import-transcripts")
+@click.argument("paths", nargs=-1, required=True, type=click.Path(exists=True))
+@click.option(
+    "--repo",
+    "-p",
+    default=None,
+    help="Import into this repo's store instead of the one each transcript records.",
+)
+@click.option("--force", is_flag=True, help="Read transcripts the store already holds.")
+def import_transcripts(paths: tuple[str, ...], repo: str | None, force: bool) -> None:
+    """Import Claude Code transcripts as session, prompt and event nodes.
+
+    Each PATH is a session transcript (``<session-id>.jsonl``) or a directory
+    searched for them, such as ``~/.claude/projects``. A transcript goes to the
+    store of the repository it was recorded in, and only if that store exists.
+    """
+    from collections import Counter  # noqa: PLC0415
+
+    from agent_kg import importer, transcript  # noqa: PLC0415
+
+    stores: dict[Path, importer.AgentKGStore] = {}
+    pending: list[tuple[transcript.SessionFacts, Path]] = []
+    unrouted: list[str] = []
+    problems: Counter[str] = Counter()
+    skipped = 0
+    try:
+        for path in (f for p in paths for f in transcript.iter_transcripts(p)):
+            store_dir = importer.route(importer.first_cwd(path), repo)
+            if store_dir is None:
+                unrouted.append(str(path))
+                continue
+            store = stores.get(store_dir) or stores.setdefault(
+                store_dir, importer.open_store(store_dir)
+            )
+            mark = importer.watermark(transcript.transcript_size(path))
+            if not force and importer.is_current(store, path.stem, mark):
+                skipped += 1
+                continue
+            facts = transcript.read_session(path)
+            problems.update(facts.problems)
+            pending.append((facts, store_dir))
+
+        # Oldest first, so an original session owns the history a fork copies.
+        pending.sort(key=lambda item: item[0].first_ts or datetime.max.replace(tzinfo=UTC))
+        per_store: Counter[Path] = Counter()
+        prompts = events = 0
+        for facts, store_dir in pending:
+            result = importer.import_session(facts, stores[store_dir], str(store_dir.parent))
+            per_store[store_dir] += 1
+            prompts += result.prompts
+            events += result.events
+    finally:
+        for store in stores.values():
+            store.close()
+
+    click.echo(
+        f"Imported {len(pending)} sessions ({prompts} prompts, {events} events);"
+        f" {skipped} already current; {len(unrouted)} with no store."
+    )
+    for store_dir, count in sorted(per_store.items()):
+        click.echo(f"  {count:4}  {store_dir.parent}")
+    if unrouted:
+        click.echo("No store for:")
+        for path in unrouted:
+            click.echo(f"  {path}")
+    if problems:
+        click.echo("Unreadable records: " + ", ".join(f"{k}={v}" for k, v in problems.items()))
 
 
 @cli.command()

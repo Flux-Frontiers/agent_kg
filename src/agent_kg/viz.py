@@ -299,8 +299,11 @@ def build_agent_html(db_path: Path, *, height: str = "700px", physics: bool = Tr
     db = sqlite3.connect(str(db_path))
     db.row_factory = sqlite3.Row
 
-    nodes = db.execute("SELECT * FROM nodes").fetchall()
-    edges = db.execute("SELECT * FROM edges").fetchall()
+    # The imported event layer (session, prompt, event) is read by SQL, not drawn.
+    nodes = db.execute(
+        "SELECT * FROM nodes WHERE kind NOT IN ('session', 'prompt', 'event')"
+    ).fetchall()
+    edges = db.execute("SELECT * FROM edges WHERE relation != 'PART_OF'").fetchall()
     db.close()
 
     for n in nodes:

@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`agentkg import-transcripts`: an event layer from Claude Code
+  transcripts.** It reads `~/.claude/projects/<project>/<session>.jsonl`
+  and its subagent files into three new node kinds -- `session` (title,
+  branch, cost, lines changed, models, linked PRs), `prompt` (each human
+  prompt with its intent) and `event` (tool calls with status, error kind,
+  exit code and permission denial; interrupts; compactions; API errors;
+  hook timeouts) -- joined by `PART_OF` edges. Tool inputs and outputs are
+  never stored: a call keeps only allowlisted fields, such as the program
+  names a Bash command runs or a Read's repo-relative path. Ids come from
+  the transcript, so a repeat import changes nothing, and a file whose
+  size has not changed is skipped. Each transcript goes to the store of
+  the repository it was recorded in, and only if that store exists. Prune
+  never touches the new kinds, nothing embeds them, and the HTML and
+  Streamlit graph views leave them out.
+
 - **An Art Techno logo.** The dialogue: turns by the user (copper) and the
   agent (gold) hang off one bus into a memory die, with topic, entity and task
   nodes below it, and the tagline CONVERSATION AS MEMORY.
