@@ -18,7 +18,7 @@ from typing import Any
 from kg_utils.embed import DEFAULT_MODEL as _EMBED_MODEL
 from kg_utils.embed import KNOWN_MODELS, resolve_model_path
 
-from agent_kg.schema import Edge, EdgeRelation, Node, NodeKind
+from agent_kg.schema import UNEMBEDDED_KINDS, Edge, EdgeRelation, Node, NodeKind
 
 
 def _load_sentence_transformer(model_name: str):
@@ -311,7 +311,7 @@ class AgentKGStore:
         silent — run ``agentkg reindex`` to backfill afterwards.
         """
         text = (node.text or node.label).strip()
-        if not text:
+        if not text or node.kind in UNEMBEDDED_KINDS:
             return
         try:
             vector = self.embed(text)
@@ -353,9 +353,14 @@ class AgentKGStore:
 
         :return: Node ids needing an embedding, in insertion order.
         """
+        skip = sorted(str(k) for k in UNEMBEDDED_KINDS)
         rows = (
             self._get_db()
-            .execute("SELECT id FROM nodes WHERE TRIM(COALESCE(NULLIF(text, ''), label)) != ''")
+            .execute(
+                "SELECT id FROM nodes WHERE TRIM(COALESCE(NULLIF(text, ''), label)) != ''"
+                f" AND kind NOT IN ({','.join('?' * len(skip))})",
+                skip,
+            )
             .fetchall()
         )
         try:
@@ -630,6 +635,47 @@ class AgentKGStore:
             "kind_counts": kind_counts,
             "rel_counts": rel_counts,
         }
+
+    def write_session(self, session: Node, nodes: Sequence[Node], edges: Sequence[Edge]) -> int:
+        """Write one imported session's event layer in a single transaction.
+
+        The session node is inserted or updated. Every other node is inserted,
+        or updated only when the stored row belongs to the same session, so a
+        forked session that copies another's history cannot take over its rows.
+        Edges are written only from nodes this session owns, and their ids
+        must be deterministic: ``INSERT OR IGNORE`` makes a repeat a no-op.
+
+        :param session: The ``session`` node.
+        :param nodes: The session's prompt and event nodes.
+        :param edges: ``PART_OF`` edges among them.
+        :return: Number of nodes this session owns after the write.
+        """
+        db = self._get_db()
+        keep = ("created_at",)
+        owned: set[str] = {session.id}
+        with db:
+            for i, node in enumerate([session, *nodes]):
+                d = node.to_dict()
+                cols = ", ".join(d)
+                marks = ", ".join("?" * len(d))
+                sets = ", ".join(f"{c} = excluded.{c}" for c in d if c != "id" and c not in keep)
+                guard = "" if i == 0 else " WHERE nodes.session_id = excluded.session_id"
+                cur = db.execute(
+                    f"INSERT INTO nodes ({cols}) VALUES ({marks}) "
+                    f"ON CONFLICT(id) DO UPDATE SET {sets}{guard}",
+                    list(d.values()),
+                )
+                if cur.rowcount:
+                    owned.add(node.id)
+            for edge in edges:
+                if edge.source_id not in owned:
+                    continue
+                d = edge.to_dict()
+                db.execute(
+                    f"INSERT OR IGNORE INTO edges ({', '.join(d)}) VALUES ({', '.join('?' * len(d))})",
+                    list(d.values()),
+                )
+        return len(owned)
 
     # ------------------------------------------------------------------
     # Session management

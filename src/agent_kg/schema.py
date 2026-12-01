@@ -37,6 +37,17 @@ class NodeKind(StrEnum):
     PROJECT_CONTEXT = "project_context"
     # Personal / biographical
     EDUCATION = "education"
+    # Event layer, imported from Claude Code transcripts
+    SESSION = "session"
+    PROMPT = "prompt"
+    EVENT = "event"
+
+
+#: Kinds that are never embedded. The event layer is read by SQL, and prompt
+#: text already reaches recall through the hook-ingested user turns.
+UNEMBEDDED_KINDS: frozenset[NodeKind] = frozenset(
+    {NodeKind.SESSION, NodeKind.PROMPT, NodeKind.EVENT}
+)
 
 
 class EdgeRelation(StrEnum):
@@ -61,6 +72,8 @@ class EdgeRelation(StrEnum):
     UPDATED_BY = "UPDATED_BY"
     CONFLICTS_WITH = "CONFLICTS_WITH"
     HAS_CONTEXT = "HAS_CONTEXT"
+    # Event layer: prompt -> session, event -> prompt, subagent event -> Agent event
+    PART_OF = "PART_OF"
 
 
 class TaskStatus(StrEnum):
