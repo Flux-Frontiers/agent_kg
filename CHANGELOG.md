@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`agentkg outcomes`: a report on the imported sessions.** It prints
+  Markdown with six sections: sessions per repo; tool failures by tool,
+  repo, error kind and Bash program; permission denials by kind, tool and
+  program; prompts that look like corrections (classified as one, or sent
+  right after an interrupt or a rejected tool call) with what failed in
+  the exchange before; cost per repo, per 100 changed lines, per prompt
+  and per model; and friction (interrupts, compactions, API errors, hook
+  failures, calls with no result). `--repo` repeats to combine stores,
+  `--since YYYY-MM-DD` limits the range, and stores are opened read-only.
+  The README, cheatsheet and design doc now cover both commands and the
+  three new node kinds.
 - **`agentkg import-transcripts`: an event layer from Claude Code
   transcripts.** It reads `~/.claude/projects/<project>/<session>.jsonl`
   and its subagent files into three new node kinds -- `session` (title,

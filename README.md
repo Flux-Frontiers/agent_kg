@@ -42,6 +42,7 @@ Embeddings use `all-MiniLM-L6-v2` (384-dim) via `sentence-transformers` + sqlite
 - **Context assembly** — token-budgeted context block built from the graph for LLM prompt injection
 - **KG Context Pruning** — old turns compressed into Summary nodes when the graph grows large
 - **Temporal snapshots** — point-in-time JSON snapshots for diffing session state
+- **Session outcomes** -- `import-transcripts` reads Claude Code transcripts into session, prompt and event nodes (tool failures, permission denials, interrupts, cost), and `outcomes` reports on them; no tool input or output is stored
 - **MCP server** — exposes the full query pipeline as structured tools for AI agent integration
 - **Script-based hooks** — three Claude Code hooks (UserPromptSubmit, Stop, PreCompact) deployed as shell scripts via `install-hooks`
 - **One-line installer** -- `install-skill.sh` provisions the agent skill files, the `/agentkg` slash command, the hooks, the embedding model, and the MCP configs for Claude Code, Kilo Code, GitHub Copilot, and Cline
@@ -117,6 +118,8 @@ username and is only needed for profile-scoped commands (`init`, `onboard`, `pro
 | `agentkg analyze` | Print a full Markdown analysis report |
 | `agentkg sessions` | List all sessions for this repo |
 | `agentkg snapshot` | Capture a point-in-time snapshot |
+| `agentkg import-transcripts PATH...` | Import Claude Code transcripts as session, prompt and event nodes |
+| `agentkg outcomes` | Report tool failures, denials, corrections, cost and friction; `--repo` repeats, `--since YYYY-MM-DD` |
 | `agentkg mcp` | Start the MCP server (stdio or streamable-HTTP); `--manifest` prints its tools |
 
 Each command also ships as a dedicated `agentkg-<name>` script — no `poetry run` needed:
@@ -285,6 +288,12 @@ uv pip install --python "$(dirname "$(command -v agentkg)")/python" \
 | `style` | Formatting/docstring/verbosity preferences (profile) |
 | `context` | Role, machine, projects context (profile) |
 | `education` | Educational background entries (profile) |
+| `session` | One imported Claude Code session: title, branch, cost, lines changed, models, linked PRs |
+| `prompt` | One human prompt from a transcript, tags stripped, with its intent |
+| `event` | A tool call (status, error kind, exit code, denial) or an interrupt, compaction, API error or hook timeout |
+
+`session`, `prompt` and `event` come only from `agentkg import-transcripts`.
+They are joined by `PART_OF` edges, never embedded, and never pruned.
 
 ---
 

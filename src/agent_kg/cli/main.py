@@ -16,6 +16,7 @@ Commands:
   sessions — List all sessions
   snapshot — Capture a snapshot
   import-transcripts -- Import Claude Code transcripts as an event layer
+  outcomes -- Report tool failures, denials, corrections, cost and friction
   onboard      — Run the UserProfile onboarding interview
   profile      — Show the UserProfile
   profile-set  — Update identity fields / add profile nodes
@@ -374,6 +375,44 @@ def import_transcripts(paths: tuple[str, ...], repo: str | None, force: bool) ->
             click.echo(f"  {path}")
     if problems:
         click.echo("Unreadable records: " + ", ".join(f"{k}={v}" for k, v in problems.items()))
+
+
+@cli.command()
+@click.option(
+    "--repo",
+    "-p",
+    "repos",
+    multiple=True,
+    default=(".",),
+    show_default=True,
+    help="Repo whose store to read; repeat for several.",
+)
+@click.option(
+    "--since",
+    default=None,
+    help="Only sessions active on or after this date (YYYY-MM-DD).",
+)
+@click.option("--limit", default=15, show_default=True, help="Rows in each ranked list.")
+def outcomes(repos: tuple[str, ...], since: str | None, limit: int) -> None:
+    """Report tool failures, denials, corrections, cost and friction.
+
+    Reads the session, prompt and event nodes that ``import-transcripts``
+    writes, and prints Markdown. Stores are opened read-only.
+    """
+    from agent_kg.outcomes import outcomes_report  # noqa: PLC0415
+
+    if since is not None:
+        try:
+            datetime.fromisoformat(since)
+        except ValueError as exc:
+            raise click.BadParameter(f"not an ISO date: {since}", param_hint="--since") from exc
+    paths = []
+    for repo in repos:
+        path = Path(repo).expanduser().resolve() / ".agentkg" / "graph.sqlite"
+        if not path.is_file():
+            raise click.BadParameter(f"no AgentKG store at {path}", param_hint="--repo")
+        paths.append(path)
+    click.echo(outcomes_report(paths, since=since, limit=limit), nl=False)
 
 
 @cli.command()

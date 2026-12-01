@@ -187,6 +187,31 @@ sqlite3 ~/.kgrag/profiles/egs/userprofile.sqlite \
 
 ---
 
+## Claude Code Transcripts and Outcomes
+
+```bash
+# Import every transcript; each goes to the store of the repo it was recorded in,
+# and only if that repo has a .agentkg/ store
+agentkg import-transcripts ~/.claude/projects
+
+# Import one project's transcripts into this repo's store
+agentkg import-transcripts ~/.claude/projects/-Users-egs-repos-agent-kg --repo .
+
+# Read every transcript again, even ones already imported
+agentkg import-transcripts ~/.claude/projects --force
+
+# Report: tool failures, permission denials, corrections, cost, friction
+agentkg outcomes
+agentkg outcomes --repo ~/repos/kgrag_priv --repo ~/repos/agent_kg --since 2026-11-20
+agentkg outcomes --limit 30 > outcomes.md
+```
+
+A transcript whose size has not changed since its import is skipped. Tool
+inputs and outputs are never stored: a Bash call keeps only the names of the
+programs it ran, and a Read or Edit keeps its repo-relative path.
+
+---
+
 ## Snapshots
 
 ```bash
