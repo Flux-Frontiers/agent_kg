@@ -21,6 +21,9 @@ Writes:
   mark (1024 px PNG)
 - ``assets/agentkg_icon.svg``: the mark reduced for 64 px and below
 - ``assets/agentkg_banner.svg`` and ``assets/agentkg_banner.png``
+- ``assets/agentkg_logo_paper.{svg,png}`` and
+  ``assets/agentkg_banner_paper.{svg,png}``: the mark and banner in the paper
+  inks, for light-mode pages
 - ``docs/logo.png`` (shown by the Streamlit app), ``src/logo.png`` (read by
   the pdoc task) and ``assets/logo-md-256x256.png`` (read by
   ``scripts/generate_wiki.py``) from the mark
@@ -160,6 +163,17 @@ def frame(w: float, h: float, inset: float, c: float, heavy: float) -> str:
     return "".join(out)
 
 
+def role(name: str, body: str, on: bool) -> str:
+    """Mark ``body`` as the frame, name or part line for ``at.paper``.
+
+    :param name: ``frame``, ``name`` or ``part``.
+    :param body: The SVG elements of that role.
+    :param on: Wrap only when drawing for paper, so the obsidian files keep
+        their bytes.
+    """
+    return f'<g data-role="{name}">{body}</g>' if on else body
+
+
 def svg(w: int, h: int, title: str, body: str) -> str:
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">'
@@ -168,12 +182,16 @@ def svg(w: int, h: int, title: str, body: str) -> str:
     )
 
 
-def mark(display, mono) -> str:
-    """512 square mark: the dialogue, the name and the part line beneath."""
-    body = frame(512, 512, 10, 26, 5) + dialogue()
-    body += display.path(NAME, 256, 430, 40, 0.2, "middle", GOLD)
-    body += mono.path(PART, 256, 462, 13.5, 0.3, "middle", MINT)
-    return svg(512, 512, "AgentKG mark, Art Techno", body)
+def mark(display, mono, paper: bool = False) -> str:
+    """512 square mark: the dialogue, the name and the part line beneath.
+
+    :param paper: Draw it in the paper inks.
+    """
+    body = role("frame", frame(512, 512, 10, 26, 5), paper) + dialogue()
+    body += role("name", display.path(NAME, 256, 430, 40, 0.2, "middle", GOLD), paper)
+    body += role("part", mono.path(PART, 256, 462, 13.5, 0.3, "middle", MINT), paper)
+    out = svg(512, 512, "AgentKG mark, Art Techno", body)
+    return at.paper(out) if paper else out
 
 
 def icon() -> str:
@@ -182,14 +200,16 @@ def icon() -> str:
     return svg(64, 64, "AgentKG icon, Art Techno", body + dialogue_small())
 
 
-def banner(display, mono) -> str:
+def banner(display, mono, paper: bool = False) -> str:
     """1280 x 320 banner: the dialogue left, the name and part line right.
 
     The name is set as large as the room right of the dialogue allows, and the
     pair is centered on the banner's height.
+
+    :param paper: Draw it in the paper inks.
     """
     s = 0.78
-    body = frame(1280, 320, 10, 18, 3)
+    body = role("frame", frame(1280, 320, 10, 18, 3), paper)
     body += f'<g transform="translate({f(230 - 256 * s)} {f(160 - 216 * s)}) scale({s})">{dialogue()}</g>'
     cx, room, gap = 820, 760, 34
     size = min(120, 120 * room / display.width(NAME, 120, 0.2))
@@ -197,9 +217,10 @@ def banner(display, mono) -> str:
     cap = display.cap * size / display.upm
     pcap = mono.cap * part / mono.upm
     base = (320 - (cap + gap + pcap)) / 2 + cap
-    body += display.path(NAME, cx, base, size, 0.2, "middle", GOLD)
-    body += mono.path(PART, cx, base + gap + pcap, part, 0.3, "middle", MINT)
-    return svg(1280, 320, "AgentKG banner, Art Techno", body)
+    body += role("name", display.path(NAME, cx, base, size, 0.2, "middle", GOLD), paper)
+    body += role("part", mono.path(PART, cx, base + gap + pcap, part, 0.3, "middle", MINT), paper)
+    out = svg(1280, 320, "AgentKG banner, Art Techno", body)
+    return at.paper(out) if paper else out
 
 
 def render(src: Path, out: Path, w: int, h: int) -> None:
@@ -244,10 +265,16 @@ def main() -> None:
     mark_svg.write_text(mark(display, mono))
     icon_svg.write_text(icon())
     banner_svg.write_text(banner(display, mono))
+    mark_paper = assets / "agentkg_logo_paper.svg"
+    banner_paper = assets / "agentkg_banner_paper.svg"
+    mark_paper.write_text(mark(display, mono, paper=True))
+    banner_paper.write_text(banner(display, mono, paper=True))
 
     mark_png = mark_svg.with_suffix(".png")
     render(mark_svg, mark_png, 1024, 1024)
     render(banner_svg, banner_svg.with_suffix(".png"), 2560, 640)
+    render(mark_paper, mark_paper.with_suffix(".png"), 1024, 1024)
+    render(banner_paper, banner_paper.with_suffix(".png"), 2560, 640)
     resized(mark_png, ROOT / "docs" / "logo.png", 256)
     resized(mark_png, ROOT / "src" / "logo.png", 512)
     resized(mark_png, assets / "logo-md-256x256.png", 256)

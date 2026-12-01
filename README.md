@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Flux-Frontiers/agent_kg/main/assets/agentkg_banner.png" alt="AgentKG" width="720"/>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Flux-Frontiers/agent_kg/main/assets/agentkg_banner.png">
+    <img src="https://raw.githubusercontent.com/Flux-Frontiers/agent_kg/main/assets/agentkg_banner_paper.png" alt="AgentKG" width="720"/>
+  </picture>
 </p>
 
 [![Python](https://img.shields.io/badge/python-3.12%20%7C%203.13-blue.svg)](https://www.python.org/)
