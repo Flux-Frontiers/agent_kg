@@ -30,6 +30,22 @@ _XML_TAG = re.compile(r"<[a-zA-Z_][\w_-]*(?:\s[^>]*)?>.*?</[a-zA-Z_][\w_-]*>", r
 _SELF_CLOSING_TAG = re.compile(r"<[a-zA-Z_][\w_-]*(?:\s[^>]*)?/>")
 _SESSION_SENTINEL = re.compile(r"^\s*Session ended\.\s*$", re.MULTILINE)
 
+# Blocks the harness adds to a turn; stored text drops these and nothing else.
+_HARNESS_TAGS = (
+    "system-reminder",
+    "ide_opened_file",
+    "ide_selection",
+    "ide_diagnostics",
+    "command-name",
+    "command-message",
+    "command-args",
+    "local-command-stdout",
+    "local-command-stderr",
+    "local-command-caveat",
+    "user-prompt-submit-hook",
+)
+_HARNESS_BLOCK = re.compile(rf"<({'|'.join(_HARNESS_TAGS)})(?:\s[^>]*)?>.*?</\1>", re.DOTALL)
+
 # Slash commands (e.g. /changelog-commit) start with / followed by a word character.
 _SLASH_COMMAND = re.compile(r"^\s*/\w")
 
@@ -110,7 +126,8 @@ def _is_recent_duplicate(
     :param now: Timestamp of the incoming turn.
     :return: True if an identical turn was ingested inside the window.
     """
-    key = _normalize_for_compare(text)
+    # Stored text is tag-stripped (older rows are raw), so compare cleaned forms.
+    key = _normalize_for_compare(_clean_for_nlp(text))
     recent = store.get_all_turns(session_id=session.id)[-_DUPLICATE_SCAN_DEPTH:]
     for prior in reversed(recent):
         created = prior.created_at
@@ -120,7 +137,7 @@ def _is_recent_duplicate(
             created = created.replace(tzinfo=UTC)
         if (now - created).total_seconds() > _DUPLICATE_WINDOW_SECONDS:
             break
-        if _normalize_for_compare(prior.text) == key:
+        if _normalize_for_compare(_clean_for_nlp(prior.text)) == key:
             return True
     return False
 
@@ -130,8 +147,8 @@ def _clean_for_nlp(text: str) -> str:
 
     Removes ``<ide_opened_file>``, ``<system-reminder>``, and other
     XML-like tags injected by the Claude Code harness, as well as
-    session-end sentinel lines.  The raw ``text`` is still stored on the
-    Turn node; only NLP extraction runs on the cleaned version.
+    session-end sentinel lines, and collapses whitespace.  The Turn node
+    stores :func:`_strip_harness_tags` instead, which is narrower.
 
     :param text: Raw turn text, potentially containing system tags.
     :return: Cleaned text suitable for intent/topic/entity extraction.
@@ -140,6 +157,21 @@ def _clean_for_nlp(text: str) -> str:
     cleaned = _SELF_CLOSING_TAG.sub(" ", cleaned)
     cleaned = _SESSION_SENTINEL.sub(" ", cleaned)
     return re.sub(r"\s+", " ", cleaned).strip()
+
+
+def _strip_harness_tags(text: str) -> str:
+    """Remove the Claude Code harness's own blocks, keeping everything else.
+
+    Only the tags in ``_HARNESS_TAGS`` are removed, each with its matching
+    closing tag, so a ``<div>`` or a ``<placeholder>`` the user wrote stays,
+    and so does pasted content. Newlines and indentation are kept.
+
+    :param text: Raw turn text.
+    :return: The text as stored on the Turn node.
+    """
+    cleaned = _HARNESS_BLOCK.sub(" ", text)
+    cleaned = _SESSION_SENTINEL.sub(" ", cleaned)
+    return cleaned.strip()
 
 
 if TYPE_CHECKING:
@@ -253,17 +285,19 @@ def ingest_turn(
 
     turn_idx = session.next_turn_index()
 
-    # Clean text for NLP (strips IDE/system tags); raw text kept on Turn node.
+    # Strip IDE/system tags: NLP sees the whitespace-collapsed form, and the
+    # Turn node stores the tag-free text with its layout kept.
     nlp_text = _clean_for_nlp(text)
+    stored_text = _strip_harness_tags(text)
 
     # ------------------------------------------------------------------
     # 1. Create Turn node
     # ------------------------------------------------------------------
-    token_count = len(text.split())  # rough approximation
+    token_count = len(stored_text.split())  # rough approximation
     turn_node = Node(
         kind=NodeKind.TURN,
-        label=text[:80],
-        text=text,
+        label=nlp_text[:80],
+        text=stored_text,
         role=role,
         turn_index=turn_idx,
         token_count=token_count,
@@ -291,28 +325,30 @@ def ingest_turn(
         result.edges_created += 1
 
     # ------------------------------------------------------------------
-    # 3. Intent classification
+    # 3. Intent classification (user turns only: intent is what the user
+    #    wants, and assistant prose was being filed as corrections)
     # ------------------------------------------------------------------
-    category = classify_intent(nlp_text)
-    intent_node = Node(
-        kind=NodeKind.INTENT,
-        label=str(category),
-        text=text[:200],
-        category=str(category),
-        session_id=session.id,
-        created_at=now,
-        updated_at=now,
-        first_seen=now,
-        last_seen=now,
-    )
-    store.upsert_node(intent_node)
-    if embed:
-        store.embed_node(intent_node)
-    store.add_edge(
-        Edge(source_id=turn_node.id, target_id=intent_node.id, relation=EdgeRelation.EXPRESSES)
-    )
-    result.intent_node = intent_node
-    result.edges_created += 1
+    if role == "user":
+        category = classify_intent(nlp_text)
+        intent_node = Node(
+            kind=NodeKind.INTENT,
+            label=str(category),
+            text=nlp_text[:200],
+            category=str(category),
+            session_id=session.id,
+            created_at=now,
+            updated_at=now,
+            first_seen=now,
+            last_seen=now,
+        )
+        store.upsert_node(intent_node)
+        if embed:
+            store.embed_node(intent_node)
+        store.add_edge(
+            Edge(source_id=turn_node.id, target_id=intent_node.id, relation=EdgeRelation.EXPRESSES)
+        )
+        result.intent_node = intent_node
+        result.edges_created += 1
 
     # ------------------------------------------------------------------
     # 4. Topic extraction + dedup
