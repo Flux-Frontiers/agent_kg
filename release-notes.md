@@ -1,18 +1,35 @@
-# Release Notes -- v0.15.1
+# Release Notes -- v0.16.0
 
-> Released: 2026-12-01
+> Released: 2026-12-02
 
-This patch fixes two bugs. `agentkg install-hooks --claude` and `--global` no longer remove hooks that other tools put in `settings.json`. Corrections phrased as commands are now counted as corrections.
+This release finishes the transcript event layer. `agentkg outcomes --rules`
+shows corrections that resemble a rule you had already written down, and
+ingest stops labeling assistant turns with an intent.
 
 ## What changed
 
-**The hook installer keeps other tools' hooks.** With `--force`, the installer used to replace the whole hook list on `UserPromptSubmit`, `Stop` and `PreCompact` with its own, so any other hook on those events was deleted. Without `--force`, it skipped any of those events that already had another tool's hook, so agentkg was never wired there. It now removes only its own entries, keeps everything else, and adds its own.
+**Rule recurrence.** `agentkg outcomes --rules` adds a section to the
+report. It finds the memory notes, `CLAUDE.md` and `AGENTS.md` files that
+your sessions edited, splits them into rules, and lists later corrections
+whose wording is close to one of them (cosine 0.75 or more). A rule is
+compared only with corrections from the repos whose sessions wrote it;
+`~/.claude/CLAUDE.md` is compared with every repo. The matches are
+candidates to read, because a shared subject also scores high. Embeddings
+are computed in memory when the report runs, so stores stay read-only and
+searches are unchanged.
 
-**Corrections phrased as commands are classified as corrections.** With the spaCy model installed, a turn such as "no, that's wrong, use the other config file" was read as an imperative and filed as a request, so `agentkg outcomes` undercounted corrections. The correction patterns now run before spaCy, as they already did when the model is absent.
+**Cleaner ingest.** Assistant turns no longer get an intent node; assistant
+prose was being filed as corrections. Turn text is now stored without the
+harness's own blocks (`system-reminder`, `ide_selection` and the like),
+while your own angle-bracket text, pasted content and line breaks are kept.
+
+**CI.** The CI workflow's token is now read-only.
 
 ## Upgrading
 
-Upgrade the package, then run `agentkg install-hooks --global --force` (or `--claude --force`) to rewire safely. If an earlier `--force` run removed one of your hooks, add it back by hand; this release does not restore it. To relabel prompts imported under 0.15.0, run `agentkg import-transcripts ~/.claude/projects --force`.
+Nothing to migrate. Existing turn and intent nodes are left as they are;
+only new turns use the new rules. `--rules` loads the embedding model, so
+it takes a few seconds longer than the plain report.
 
 ---
 
