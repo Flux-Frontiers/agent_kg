@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Ingest classifies intent on user turns only, and stores tag-stripped
+  text.** Assistant turns no longer get an `intent` node: assistant prose
+  was being filed as corrections (197 of the correction intents in one
+  store). Turn text is now stored without the harness's own blocks:
+  `system-reminder`, `ide_opened_file`, `ide_selection`, `ide_diagnostics`,
+  the `command-*` and `local-command-*` tags and `user-prompt-submit-hook`,
+  each with its contents. Anything else in angle brackets, including pasted
+  content, is kept, and so are line breaks. Existing nodes are not changed.
+
 ## [0.15.1] - 2026-12-01
 
 ### Fixed
