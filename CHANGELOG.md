@@ -12,14 +12,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`agentkg outcomes --rules`: corrections that repeat a written rule.**
   It finds the memory notes, `CLAUDE.md` and `AGENTS.md` files that a
   session wrote or edited, splits each into rules (a memory note is one
-  rule; `CLAUDE.md` and `AGENTS.md` split by paragraph and bullet), and
-  lists later corrections, from repos whose sessions wrote the rule (every
-  repo for `~/.claude/CLAUDE.md`), whose embedding is within cosine 0.75
-  of a rule's current text. Embeddings are computed in memory when the report runs:
-  prompts stay unembedded, searches are unchanged and stores are still
-  opened read-only. Rule files that no longer exist are listed. The cut was
-  set by reading every pair from three real stores; the matches are
-  candidates to read, because a shared subject also scores high.
+  rule; `CLAUDE.md` and `AGENTS.md` split by paragraph, bullet and
+  numbered item), and lists later corrections, from repos whose sessions
+  wrote the rule (every repo for `~/.claude/CLAUDE.md`), whose embedding
+  is within cosine 0.75 of a rule's current text. Embeddings are computed
+  in memory when the report runs: prompts stay unembedded, searches are
+  unchanged and stores are still opened read-only. Rule files that no
+  longer exist are listed. The cut was set by reading every pair from
+  three real stores; the matches are candidates to read, because a shared
+  subject also scores high.
+
+### Changed
+
+- **Ingest classifies intent on user turns only, and stores tag-stripped
+  text.** Assistant turns no longer get an `intent` node: assistant prose
+  was being filed as corrections (197 of the correction intents in one
+  store). Turn text is now stored without the harness's own blocks:
+  `system-reminder`, `ide_opened_file`, `ide_selection`, `ide_diagnostics`,
+  the `command-*` and `local-command-*` tags and `user-prompt-submit-hook`,
+  each with its contents. Anything else in angle brackets, including pasted
+  content, is kept, and so are line breaks. Existing nodes are not changed.
 
 ## [0.15.1] - 2026-12-01
 

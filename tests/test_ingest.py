@@ -93,6 +93,44 @@ class TestIngestTurnNodes:
         assert result.intent_node is not None
         assert result.intent_node.kind == NodeKind.INTENT
 
+    def test_assistant_turn_has_no_intent(self, store, session):
+        """Intent describes what the user wants, so assistant turns get none."""
+        result = ingest("No, that's wrong; use the other config file.", "assistant", session, store)
+        assert result.turn_node is not None
+        assert result.intent_node is None
+        assert (
+            store.get_edges(source_id=result.turn_node.id, relation=str(EdgeRelation.EXPRESSES))
+            == []
+        )
+
+    def test_turn_text_is_tag_stripped(self, store, session):
+        """Harness tags are removed from the stored turn text and label."""
+        raw = "<system-reminder>secret context</system-reminder>Fix the parser please."
+        result = ingest(raw, "user", session, store)
+        stored = store.get_all_turns()[0]
+        assert stored.text == "Fix the parser please."
+        assert stored.label == "Fix the parser please."
+        assert "secret context" not in result.intent_node.text
+
+    def test_stored_text_keeps_line_breaks(self, store, session):
+        """Stripping tags leaves code blocks and lists laid out as written."""
+        body = "Run this:\n```\nfor x in xs:\n    print(x)\n```\n- one\n- two"
+        ingest(f"<ide_opened_file>a.py</ide_opened_file>\n{body}", "user", session, store)
+        assert store.get_all_turns()[0].text == body
+
+    def test_user_written_tags_are_kept(self, store, session):
+        """Only harness blocks go; tags the user wrote, and pasted content, stay."""
+        body = 'set `<owner>` first, then wrap it in <div>hi</div>\n<pasted_content id="1">x</pasted_content>'
+        ingest(f"{body}\n<system-reminder>noise</system-reminder>", "user", session, store)
+        assert store.get_all_turns()[0].text == body
+
+    def test_duplicate_detected_across_tag_stripping(self, store, session):
+        """A repeated ingest of the same raw turn is still caught as a duplicate."""
+        raw = "<ide_selection>x = 1</ide_selection>Why does this fail?"
+        ingest(raw, "user", session, store)
+        second = ingest(raw, "user", session, store)
+        assert second.skipped and second.skip_reason == "duplicate"
+
     def test_turn_index_increments(self, store, session):
         """Successive turns get increasing turn_index values."""
         ingest("Turn zero.", "user", session, store)

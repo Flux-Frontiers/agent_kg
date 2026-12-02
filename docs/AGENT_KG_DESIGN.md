@@ -64,7 +64,7 @@ The UserProfile tree is populated by the **Agent Onboarding Skill** at first run
 |----------|-----------|---------|
 | `FOLLOWS` | Turn → Turn | Temporal sequence |
 | `ADDRESSES` | Turn → Topic | This turn discusses this topic |
-| `EXPRESSES` | Turn → Intent | This turn carries this intent |
+| `EXPRESSES` | Turn → Intent | This user turn carries this intent (assistant turns have none) |
 | `MENTIONS` | Turn → Entity | This entity appears in this turn |
 | `CREATES` | Turn → Task | This turn initiates a task |
 | `RESOLVES` | Turn → Task | This turn completes or closes a task |
