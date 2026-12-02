@@ -1020,13 +1020,28 @@ def install_hooks(repo: str, force: bool, claude_hooks: bool, global_hooks: bool
         hook_block = _claude_hooks(_HOOKS_DEPLOY_DIR)
         updated = False
         for event, entries in hook_block.items():
-            if event not in existing_hooks or force:
-                existing_hooks[event] = entries
-                updated = True
-            else:
+            # Only agentkg's own hooks are ours to replace; other tools' hooks
+            # on the same event are kept as they are.
+            current = existing_hooks.get(event, [])
+            others = []
+            ours_present = False
+            for entry in current:
+                kept = [
+                    h
+                    for h in entry.get("hooks", [])
+                    if Path(str(h.get("command", ""))).name not in _HOOK_SCRIPTS
+                ]
+                if len(kept) < len(entry.get("hooks", [])):
+                    ours_present = True
+                if kept:
+                    others.append({**entry, "hooks": kept})
+            if ours_present and not force:
                 click.echo(
                     f"  {event} already in {settings_path.name} — skipping (--force to overwrite)."
                 )
+                continue
+            existing_hooks[event] = others + entries
+            updated = True
 
         if updated:
             settings_path.write_text(json.dumps(existing, indent=2) + "\n")

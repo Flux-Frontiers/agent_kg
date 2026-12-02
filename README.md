@@ -396,7 +396,7 @@ agentkg install-hooks --global
 # Or wire into .claude/settings.json for this repo only
 agentkg install-hooks --claude
 
-# Force-overwrite existing hooks
+# Replace agentkg's own scripts and hook entries (other tools' hooks are kept)
 agentkg install-hooks --global --force
 ```
 

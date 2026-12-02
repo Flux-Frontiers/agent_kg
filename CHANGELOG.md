@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`install-hooks --claude/--global` keeps other tools' hooks.** It used
+  to replace every hook on `UserPromptSubmit`, `Stop` and `PreCompact` with
+  its own under `--force`, and to skip an event entirely without `--force`
+  when another tool already had a hook there. It now replaces only its own
+  entries and leaves the rest in place.
+
 ## [0.15.0] - 2026-12-01
 
 ### Added
