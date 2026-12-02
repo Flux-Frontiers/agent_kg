@@ -119,7 +119,7 @@ username and is only needed for profile-scoped commands (`init`, `onboard`, `pro
 | `agentkg sessions` | List all sessions for this repo |
 | `agentkg snapshot` | Capture a point-in-time snapshot |
 | `agentkg import-transcripts PATH...` | Import Claude Code transcripts as session, prompt and event nodes |
-| `agentkg outcomes` | Report tool failures, denials, corrections, cost and friction; `--repo` repeats, `--since YYYY-MM-DD` |
+| `agentkg outcomes` | Report tool failures, denials, corrections, cost and friction; `--repo` repeats, `--since YYYY-MM-DD`, `--rules` adds corrections that resemble a rule already written down |
 | `agentkg mcp` | Start the MCP server (stdio or streamable-HTTP); `--manifest` prints its tools |
 
 Each command also ships as a dedicated `agentkg-<name>` script — no `poetry run` needed:

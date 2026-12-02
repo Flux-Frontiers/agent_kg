@@ -204,7 +204,19 @@ agentkg import-transcripts ~/.claude/projects --force
 agentkg outcomes
 agentkg outcomes --repo ~/repos/kgrag_priv --repo ~/repos/agent_kg --since 2026-11-20
 agentkg outcomes --limit 30 > outcomes.md
+
+# Add rule recurrence: corrections that resemble a rule written earlier
+agentkg outcomes --rules
 ```
+
+`--rules` finds the memory notes, `CLAUDE.md` and `AGENTS.md` files that a
+session wrote, and compares each later correction with the file's current
+text. A rule is compared only with corrections from repos whose sessions
+wrote it, except `~/.claude/CLAUDE.md`, which is compared with every repo.
+A match at cosine 0.75 or more is listed as a candidate to read; shared
+subject matter also scores high. The date column is the first edit seen in
+imported sessions, not when the rule was first written. It loads the
+embedding model and writes nothing.
 
 A transcript whose size has not changed since its import is skipped. Tool
 inputs and outputs are never stored: a Bash call keeps only the names of the

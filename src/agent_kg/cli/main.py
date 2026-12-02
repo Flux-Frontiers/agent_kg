@@ -393,13 +393,19 @@ def import_transcripts(paths: tuple[str, ...], repo: str | None, force: bool) ->
     help="Only sessions active on or after this date (YYYY-MM-DD).",
 )
 @click.option("--limit", default=15, show_default=True, help="Rows in each ranked list.")
-def outcomes(repos: tuple[str, ...], since: str | None, limit: int) -> None:
+@click.option(
+    "--rules",
+    is_flag=True,
+    help="Add rule recurrence: corrections that resemble a memory note, CLAUDE.md"
+    " or AGENTS.md rule written earlier. Loads the embedding model.",
+)
+def outcomes(repos: tuple[str, ...], since: str | None, limit: int, rules: bool) -> None:
     """Report tool failures, denials, corrections, cost and friction.
 
     Reads the session, prompt and event nodes that ``import-transcripts``
     writes, and prints Markdown. Stores are opened read-only.
     """
-    from agent_kg.outcomes import outcomes_report  # noqa: PLC0415
+    from agent_kg.outcomes import outcomes_report, rules_report  # noqa: PLC0415
 
     if since is not None:
         try:
@@ -413,6 +419,22 @@ def outcomes(repos: tuple[str, ...], since: str | None, limit: int) -> None:
             raise click.BadParameter(f"no AgentKG store at {path}", param_hint="--repo")
         paths.append(path)
     click.echo(outcomes_report(paths, since=since, limit=limit), nl=False)
+    if rules:
+        from kg_utils.embed import DEFAULT_MODEL  # noqa: PLC0415
+
+        from agent_kg.store import _load_sentence_transformer  # noqa: PLC0415
+
+        model = _load_sentence_transformer(DEFAULT_MODEL)
+        click.echo("")
+        click.echo(
+            rules_report(
+                paths,
+                lambda texts: model.encode(texts, normalize_embeddings=True),
+                since=since,
+                limit=limit,
+            ),
+            nl=False,
+        )
 
 
 @cli.command()

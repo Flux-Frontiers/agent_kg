@@ -7,19 +7,23 @@ Reads the event layer that ``agentkg import-transcripts`` writes (``session``,
 ``prompt`` and ``event`` nodes) and prints a Markdown report with five
 sections: tool failures, permission denials, corrections and what preceded
 them, cost, and friction. Every number is plain SQL over one or more stores,
-opened read-only; nothing is written.
+opened read-only; nothing is written. :func:`rules_report` adds rule
+recurrence, which embeds corrections and rule files in memory as it runs.
 """
 
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from collections import Counter, defaultdict
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+from agent_kg.ingest import _clean_for_nlp
 
 # Restricts a query to the sessions in range; ``?`` is the ``since`` bound.
 _IN_RANGE = "session_id IN (SELECT session_id FROM nodes WHERE kind = 'session' AND last_seen >= ?)"
@@ -210,40 +214,56 @@ def _denials(stores: list[_Store], since: str, limit: int) -> list[str]:
     return out
 
 
+def _likely_corrections(
+    s: _Store, since: str
+) -> Iterator[tuple[sqlite3.Row, list[str] | None, Counter[str]]]:
+    """Yield every prompt in range with why it looks like a correction.
+
+    A prompt looks like one when it is classified as a correction, or follows
+    an exchange that was interrupted or had a tool call rejected.
+
+    :param s: The store.
+    :param since: Lower bound on the session's ``last_seen``.
+    :return: ``(prompt row, reasons or None, outcomes of the exchange before)``.
+    """
+    outcomes: dict[str, Counter[str]] = defaultdict(Counter)
+    for r in s.rows(
+        "SELECT e.target_id prompt, n.label, n.status, n.category,"
+        " json_extract(n.metadata, '$.denial_kind') denial"
+        " FROM edges e JOIN nodes n ON n.id = e.source_id"
+        " WHERE e.relation = 'PART_OF' AND n.kind = 'event' AND e.target_id LIKE 'prompt:%'"
+    ):
+        if r["category"] == "interrupt":
+            outcomes[r["prompt"]]["interrupt"] += 1
+        elif r["denial"] == "user-rejected":
+            outcomes[r["prompt"]]["rejected"] += 1
+        if r["category"] == "tool" and r["status"] in ("error", "denied"):
+            outcomes[r["prompt"]][f"{r['label']} {r['status']}"] += 1
+    previous: dict[str, str] = {}
+    for r in s.rows(
+        "SELECT id, session_id, category, label, text, first_seen FROM nodes"
+        f" WHERE kind = 'prompt' AND {_IN_RANGE} ORDER BY session_id, turn_index",
+        since,
+    ):
+        prev = previous.get(r["session_id"])
+        previous[r["session_id"]] = r["id"]
+        before = outcomes.get(prev, Counter()) if prev else Counter()
+        reasons = []
+        if r["category"] == "correction":
+            reasons.append("classified")
+        if before["interrupt"]:
+            reasons.append("after interrupt")
+        if before["rejected"]:
+            reasons.append("after rejection")
+        yield r, reasons or None, before
+
+
 def _corrections(stores: list[_Store], since: str, limit: int) -> list[str]:
     found: list[tuple[str, str, str, str, str]] = []
     totals: Counter[str] = Counter()
     for s in stores:
-        outcomes: dict[str, Counter[str]] = defaultdict(Counter)
-        for r in s.rows(
-            "SELECT e.target_id prompt, n.label, n.status, n.category,"
-            " json_extract(n.metadata, '$.denial_kind') denial"
-            " FROM edges e JOIN nodes n ON n.id = e.source_id"
-            " WHERE e.relation = 'PART_OF' AND n.kind = 'event' AND e.target_id LIKE 'prompt:%'"
-        ):
-            if r["category"] == "interrupt":
-                outcomes[r["prompt"]]["interrupt"] += 1
-            elif r["denial"] == "user-rejected":
-                outcomes[r["prompt"]]["rejected"] += 1
-            if r["category"] == "tool" and r["status"] in ("error", "denied"):
-                outcomes[r["prompt"]][f"{r['label']} {r['status']}"] += 1
-        previous: dict[str, str] = {}
-        for r in s.rows(
-            "SELECT id, session_id, category, label, first_seen FROM nodes"
-            f" WHERE kind = 'prompt' AND {_IN_RANGE} ORDER BY session_id, turn_index",
-            since,
-        ):
-            prev = previous.get(r["session_id"])
-            previous[r["session_id"]] = r["id"]
+        for r, reasons, before in _likely_corrections(s, since):
             totals["prompts"] += 1
-            before = outcomes.get(prev, Counter()) if prev else Counter()
-            reasons = []
-            if r["category"] == "correction":
-                reasons.append("classified")
-            if before["interrupt"]:
-                reasons.append("after interrupt")
-            if before["rejected"]:
-                reasons.append("after rejection")
             if not reasons:
                 continue
             for reason in reasons:
@@ -365,6 +385,216 @@ def _friction(stores: list[_Store], since: str) -> list[str]:
         ),
         rows,
     )
+
+
+# Rule files: memory notes, CLAUDE.md and AGENTS.md. MEMORY.md is only an
+# index of the memory notes, so it is left out.
+_RULE_FILE = (
+    "(file LIKE '%/memory/%.md' AND file NOT LIKE '%/MEMORY.md'"
+    " OR file LIKE '%CLAUDE.md' OR file LIKE '%AGENTS.md')"
+)
+# A correction at least this close to a rule's text is reported as a possible
+# repeat of it. Set by reading every pair from the kgrag_priv, knowledge_press
+# and gutenberg_kg stores on 2026-12-02 with bge-small-en-v1.5: unrelated text
+# scores about 0.5 to 0.7, so the cut is high. At 0.75 four pairs passed:
+# three plausible repeats and one shared subject. One real repeat scored 0.735
+# and was missed; lowering the cut to catch it let in five unrelated pairs.
+RULE_THRESHOLD = 0.75
+_MIN_CHUNK = 40
+# Corrections longer than this, after tags are stripped, are left out.
+_MAX_CORRECTION = 300
+
+# A top-level bullet or numbered item starts a new rule chunk.
+_ITEM = re.compile(r"(?:[-*]|\d+\.)\s")
+# The one rule file loaded in every session; other rule files apply only to
+# the repo whose sessions wrote them.
+_GLOBAL_RULES = Path.home() / ".claude" / "CLAUDE.md"
+
+Encoder = Callable[[list[str]], Any]
+
+
+def _rule_chunks(path: Path) -> list[str]:
+    """Split a rule file into the pieces a correction is compared with.
+
+    A memory note is one rule: its description and body. CLAUDE.md and
+    AGENTS.md hold many, so each paragraph and each top-level bullet is one.
+
+    :param path: The rule file.
+    :return: The chunks, each at least ``_MIN_CHUNK`` characters.
+    """
+    text = path.read_text(encoding="utf-8", errors="replace")
+    if "/memory/" in path.as_posix():
+        description = ""
+        if text.startswith("---"):
+            head, _, text = text[3:].partition("\n---")
+            for line in head.splitlines():
+                if line.startswith("description:"):
+                    description = line.partition(":")[2].strip()
+        rule = f"{description}\n{text.strip()}".strip()
+        return [rule] if len(rule) >= _MIN_CHUNK else []
+    chunks: list[str] = []
+    for block in text.split("\n\n"):
+        current: list[str] = []
+        for line in block.splitlines():
+            if line.startswith("#"):
+                continue
+            if _ITEM.match(line):
+                if current:
+                    chunks.append("\n".join(current))
+                current = [line]
+            else:
+                current.append(line)
+        if current:
+            chunks.append("\n".join(current))
+    return [c.strip() for c in chunks if len(c.strip()) >= _MIN_CHUNK]
+
+
+def _resolve(file: str, repo_root: Path) -> Path:
+    return Path(file).expanduser() if file.startswith("~") else repo_root / file
+
+
+def rule_matches(
+    db_paths: Sequence[Path], encode: Encoder, since: str = "", threshold: float = 0.0
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """Pair each rule file with later corrections that resemble it.
+
+    Rule files are the memory notes, CLAUDE.md and AGENTS.md files that a
+    session wrote or edited successfully; a rule starts at its first such
+    write. Each correction made after that start, in a store whose sessions
+    wrote the file (any store, for ``~/.claude/CLAUDE.md``), is compared
+    with the rule file's current text, and the best-matching chunk is kept.
+    Embeddings are computed here, in memory; nothing is written to any store.
+
+    :param db_paths: ``graph.sqlite`` files, each in a ``<repo>/.agentkg`` directory.
+    :param encode: Maps a list of texts to unit-length vectors (a 2-D array).
+    :param since: Only corrections in sessions active on or after this bound.
+    :param threshold: Minimum cosine similarity for a pair to be returned.
+    :return: ``(matches, missing)``: match dicts, best first, and rule files
+        that no longer exist.
+    """
+    import numpy as np  # noqa: PLC0415
+
+    starts: dict[Path, str] = {}
+    writers: dict[Path, set[int]] = defaultdict(set)
+    corrections: list[dict[str, Any]] = []
+    with _open(db_paths) as stores:
+        for n, (s, path) in enumerate(zip(stores, db_paths, strict=True)):
+            repo_root = path.parent.parent
+            for r in s.rows(
+                "SELECT file, MIN(first_seen) start FROM (SELECT first_seen,"
+                " json_extract(metadata, '$.file') file FROM nodes WHERE kind = 'event'"
+                " AND category = 'tool' AND label IN ('Write', 'Edit', 'MultiEdit')"
+                f" AND status = 'ok') WHERE {_RULE_FILE} GROUP BY file"
+            ):
+                rule = _resolve(r["file"], repo_root)
+                writers[rule].add(n)
+                if rule not in starts or r["start"] < starts[rule]:
+                    starts[rule] = r["start"]
+            for r, reasons, _ in _likely_corrections(s, since):
+                # Pasted material and harness tags carry the topic, not the
+                # correction, and a long prompt is a new request more often
+                # than a correction; both would match rules by subject alone.
+                prompt = _clean_for_nlp(r["text"] or r["label"] or "")
+                if reasons and prompt and len(prompt) <= _MAX_CORRECTION:
+                    corrections.append(
+                        {"store": n, "repo": s.name, "when": r["first_seen"], "prompt": prompt}
+                    )
+    missing = sorted(str(p) for p in starts if not p.is_file())
+    rules = {p: _rule_chunks(p) for p in starts if p.is_file()}
+    rules = {p: chunks for p, chunks in rules.items() if chunks}
+    if not rules or not corrections:
+        return [], missing
+    prompt_vecs = np.asarray(encode([c["prompt"][:1000] for c in corrections]))
+    matches: list[dict[str, Any]] = []
+    for rule, chunks in rules.items():
+        later = [
+            i
+            for i, c in enumerate(corrections)
+            if c["when"] > starts[rule] and (rule == _GLOBAL_RULES or c["store"] in writers[rule])
+        ]
+        if not later:
+            continue
+        scores = prompt_vecs[later] @ np.asarray(encode(chunks)).T
+        for row, i in enumerate(later):
+            best = int(scores[row].argmax())
+            score = float(scores[row, best])
+            if score >= threshold:
+                matches.append(
+                    {
+                        **corrections[i],
+                        "rule": str(rule),
+                        "start": starts[rule],
+                        "chunk": chunks[best],
+                        "score": score,
+                    }
+                )
+    matches.sort(key=lambda m: -m["score"])
+    return matches, missing
+
+
+def _short(text: str, width: int = 90) -> str:
+    text = " ".join(text.split())
+    return text if len(text) <= width else text[: width - 3] + "..."
+
+
+def rules_report(
+    db_paths: Sequence[Path],
+    encode: Encoder,
+    since: str | None = None,
+    limit: int = 15,
+    threshold: float = RULE_THRESHOLD,
+) -> str:
+    """Report corrections that repeat a rule already written down.
+
+    :param db_paths: ``graph.sqlite`` files, each in a ``<repo>/.agentkg`` directory.
+    :param encode: Maps a list of texts to unit-length vectors (a 2-D array).
+    :param since: Only corrections in sessions active on or after this date.
+    :param limit: Maximum rows in the list of matches.
+    :param threshold: Minimum cosine similarity to count as a repeat.
+    :return: The report as Markdown.
+    """
+    matches, missing = rule_matches(db_paths, encode, since or "", threshold)
+    home = str(Path.home())
+    out = ["## Rule recurrence", ""]
+    if not matches:
+        out.append(f"No correction scores {threshold:.2f} or more against a rule written earlier.")
+    else:
+        per_rule = Counter(m["rule"] for m in matches)
+        out += [
+            f"{len(matches):,} corrections resemble a rule written before them"
+            f" (cosine >= {threshold:.2f}), across {len(per_rule):,} rule files."
+            " These are candidates to read, not findings: similar wording also"
+            " comes from a shared subject.",
+            "",
+            "### By rule file",
+            "",
+        ]
+        out += _table(
+            ("Rule file", "First edit seen", "Later similar corrections"),
+            [
+                (r.replace(home, "~"), min(m["start"] for m in matches if m["rule"] == r)[:10], n)
+                for r, n in per_rule.most_common()
+            ],
+        )
+        out += ["", f"### Closest {min(limit, len(matches))}", ""]
+        out += _table(
+            ("Score", "When", "Repo", "Rule file", "Closest rule text", "Correction"),
+            [
+                (
+                    f"{m['score']:.2f}",
+                    m["when"][:16].replace("T", " "),
+                    m["repo"],
+                    Path(m["rule"]).name,
+                    _short(m["chunk"]),
+                    _short(m["prompt"]),
+                )
+                for m in matches[:limit]
+            ],
+        )
+    if missing:
+        out += ["", "Rule files written in these sessions that no longer exist:", ""]
+        out += [f"- `{p.replace(home, '~')}`" for p in missing]
+    return "\n".join(out).rstrip() + "\n"
 
 
 def outcomes_report(db_paths: Sequence[Path], since: str | None = None, limit: int = 15) -> str:

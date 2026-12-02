@@ -77,7 +77,8 @@ The UserProfile tree is populated by the **Agent Onboarding Skill** at first run
 `Session`, `Prompt` and `Event` are written only by `agentkg import-transcripts`.
 Their ids come from the transcript, so a repeat import changes nothing. They are
 never embedded and pruning never reads them; `agentkg outcomes` reports on them
-with SQL.
+with SQL. `agentkg outcomes --rules` embeds the correction prompts and the
+rule files in memory when it runs, and stores no vectors.
 
 ### Properties Common to All Nodes
 - `embedding: list[float]` — sentence-transformer vector
