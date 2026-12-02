@@ -80,6 +80,14 @@ class TestClassifyIntent:
         """'Fix' imperative is classified as REQUEST."""
         assert classify_intent("Fix the failing test") == IntentCategory.REQUEST
 
+    def test_imperative_correction_is_a_correction(self):
+        """A correction phrased as an imperative stays a correction with spaCy loaded."""
+        import pytest
+
+        pytest.importorskip("en_core_web_sm", reason="needs the spaCy model to reach that path")
+        text = "no, that's wrong, use the other config file instead"
+        assert classify_intent(text) == IntentCategory.CORRECTION
+
     def test_empty_string(self):
         """Empty string returns a valid category without error."""
         result = classify_intent("")

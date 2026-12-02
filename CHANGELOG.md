@@ -14,6 +14,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its own under `--force`, and to skip an event entirely without `--force`
   when another tool already had a hook there. It now replaces only its own
   entries and leaves the rest in place.
+- **Corrections phrased as commands are classified as corrections.** With
+  the spaCy model installed, a turn such as "no, that's wrong, use the
+  other config file" was read as an imperative and filed as a `request`,
+  so `agentkg outcomes` undercounted corrections. The correction patterns
+  now run before spaCy, as they already did without the model. Stores
+  imported earlier keep the old label until re-imported with
+  `agentkg import-transcripts --force`.
 
 ## [0.15.0] - 2026-12-01
 

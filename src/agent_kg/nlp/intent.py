@@ -200,6 +200,10 @@ def classify_intent(text: str) -> IntentCategory:
     """
     if not text or not text.strip():
         return IntentCategory.UNKNOWN
+    # Corrections first: they are often imperatives ("no, use the other one"),
+    # which spaCy alone would call a request.
+    if any(p.search(text.strip()) for p in _CORRECTION_PATTERNS):
+        return IntentCategory.CORRECTION
     # Stage 1: spaCy syntactic signals
     spacy_result = _try_spacy(text)
     if spacy_result is not None:
