@@ -57,6 +57,15 @@ class _KeywordModel:
         return vec / np.linalg.norm(vec)
 
 
+class _KeywordEmbedder:
+    """The same vectors as :class:`_KeywordModel`, behind kg_utils' Embedder interface."""
+
+    dim = 384
+
+    def embed_query(self, query: str) -> list[float]:
+        return _KeywordModel().encode(query).tolist()
+
+
 @pytest.fixture(autouse=True)
 def _isolated(tmp_path, monkeypatch):
     monkeypatch.setenv("AGENTKG_PROFILE_ROOT", str(tmp_path / "profiles"))
@@ -213,6 +222,36 @@ def test_query_and_pack_keep_the_kg_utils_contract(repo, fake_model):
         assert kept and all(h["score"] > weakest for h in kept)
     finally:
         kg.close()
+
+
+def test_query_embeds_with_the_embedder_it_is_given(repo, monkeypatch):
+    """One caller, one model: kg-rag hands every KG the embedder it already holds."""
+    from kg_utils.contract import check_embedder  # noqa: PLC0415
+
+    def refuse(_name):
+        raise AssertionError("AgentKG loaded a model of its own")
+
+    monkeypatch.setattr("agent_kg.store._load_sentence_transformer", refuse)
+    opened = []
+
+    def reopen(embedder):
+        opened.append(AgentKG(repo, person_id="tester", embedder=embedder))
+        return opened[-1]
+
+    try:
+        assert check_embedder(reopen, _KeywordEmbedder(), "database migration") == []
+        own = [
+            (h["id"], h["score"])
+            for h in reopen(_KeywordEmbedder()).query("database migration", k=3)
+        ]
+        monkeypatch.setattr(
+            "agent_kg.store._load_sentence_transformer", lambda _name: _KeywordModel()
+        )
+        opened.append(AgentKG(repo, person_id="tester"))
+        assert own == [(h["id"], h["score"]) for h in opened[-1].query("database migration", k=3)]
+    finally:
+        for kg in opened:
+            kg.close()
 
 
 # ---------------------------------------------------------------------------

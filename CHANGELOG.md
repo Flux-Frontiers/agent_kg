@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   span, since a turn lives only in the store. Both methods take
   `min_score`, which drops results scoring below it. `pack()` takes
   `context` and has no lines to widen.
+- **`AgentKG` takes `embedder=`.** Given a `kg_utils.embedder.Embedder`,
+  the store embeds with it and loads no model of its own, so kg-rag serves
+  a conversation graph from the model it already holds. The vectors are
+  the same normalized ones. With none, nothing changes.
 
 ## [0.16.0] - 2026-12-02
 

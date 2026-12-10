@@ -79,6 +79,8 @@ class AgentKG:
     :param db_path: Conversation graph; ``None`` for ``<repo>/.agentkg/graph.sqlite``.
     :param vectors_path: sqlite-vec store; ``None`` for
         ``<repo>/.agentkg/vectors.sqlite``.
+    :param embedder: A ``kg_utils.embedder.Embedder`` the caller already
+        holds; ``None`` loads *embed_model* on first use.
     """
 
     def __init__(
@@ -92,6 +94,7 @@ class AgentKG:
         *,
         db_path: str | Path | None = None,
         vectors_path: str | Path | None = None,
+        embedder: Any = None,
     ) -> None:
         self._repo_path = Path(repo_path).resolve()
         self._person_id = person_id
@@ -110,6 +113,7 @@ class AgentKG:
             db_path=self._db_path,
             vectors_path=self._vectors_path,
             embed_model=embed_model or DEFAULT_MODEL,
+            embedder=embedder,
         )
         self._profile = UserProfileStore(self._profile_dir)
         self._session = Session.open(self._store, session_id=session_id)
