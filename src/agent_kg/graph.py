@@ -31,6 +31,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from kg_utils.contract import NodeList
 from kg_utils.embed import DEFAULT_MODEL
 from kg_utils.stats import kg_stats
 from kg_utils.validation import MAX_HOP, MAX_MAX_NODES, bounded_int
@@ -78,6 +79,8 @@ class AgentKG:
     :param db_path: Conversation graph; ``None`` for ``<repo>/.agentkg/graph.sqlite``.
     :param vectors_path: sqlite-vec store; ``None`` for
         ``<repo>/.agentkg/vectors.sqlite``.
+    :param embedder: A ``kg_utils.embedder.Embedder`` the caller already
+        holds; ``None`` loads *embed_model* on first use.
     """
 
     def __init__(
@@ -91,6 +94,7 @@ class AgentKG:
         *,
         db_path: str | Path | None = None,
         vectors_path: str | Path | None = None,
+        embedder: Any = None,
     ) -> None:
         self._repo_path = Path(repo_path).resolve()
         self._person_id = person_id
@@ -109,6 +113,7 @@ class AgentKG:
             db_path=self._db_path,
             vectors_path=self._vectors_path,
             embed_model=embed_model or DEFAULT_MODEL,
+            embedder=embedder,
         )
         self._profile = UserProfileStore(self._profile_dir)
         self._session = Session.open(self._store, session_id=session_id)
@@ -209,27 +214,33 @@ class AgentKG:
         self,
         q: str,
         k: int = 8,
+        min_score: float = 0.0,
         *,
         hop: int = 0,
         max_nodes: int | None = None,
         rels: tuple[str, ...] | list[str] | None = None,
-    ) -> list[dict[str, Any]]:
+    ) -> NodeList:
         """Semantic search over the conversation graph.
 
         :param q: Natural-language query string.
         :param k: Number of semantic hits.
+        :param min_score: Drop results scoring below this.
         :param hop: Graph hops to bring along from each hit (0-5, default 0:
             the hits alone, as before).
         :param max_nodes: Most results, hits included; ``None`` for no cap.
         :param rels: Relations to follow when *hop* > 0; ``None`` for all.
-        :return: List of enriched hit dicts, each with ``hop`` (0 for a
-            semantic hit) and ``via_seed``.
+        :return: A list (whose ``.nodes`` is itself) of enriched hit dicts,
+            each with ``hop`` (0 for a semantic hit) and ``via_seed``, and the
+            kg_utils contract keys: ``id``, ``name`` (the first 80 characters
+            of the text), ``docstring`` (the first 200), ``module_path`` (the
+            store) and ``relevance``.
         :raises ValueError: If *hop* or *max_nodes* is out of range.
         """
         self._check_expansion(hop, max_nodes)
-        return query.with_neighbourhood(
-            self._store, query.query(self._store, q, k=k), hop=hop, max_nodes=max_nodes, rels=rels
+        hits = query.with_neighbourhood(
+            self._store, query.query(self._store, q, k=k), hop=hop, max_nodes=None, rels=rels
         )
+        return self._with_contract_keys(hits, min_score, max_nodes, "text")
 
     def pack(
         self,
@@ -239,7 +250,9 @@ class AgentKG:
         hop: int = 0,
         max_nodes: int | None = None,
         rels: tuple[str, ...] | list[str] | None = None,
-    ) -> list[dict[str, Any]]:
+        context: int = 5,
+        min_score: float = 0.0,
+    ) -> NodeList:
         """Return conversation snippets for LLM context packing.
 
         :param q: Natural-language query string.
@@ -247,18 +260,59 @@ class AgentKG:
         :param hop: Graph hops to bring along from each snippet (0-5, default 0).
         :param max_nodes: Most snippets, seeds included; ``None`` for no cap.
         :param rels: Relations to follow when *hop* > 0; ``None`` for all.
-        :return: List of ``{node_id, kind, content, score, hop, via_seed}`` dicts.
+        :param context: Accepted for the kg_utils contract. A turn lives only
+            in the store and has no lines to widen, so this has no effect.
+        :param min_score: Drop snippets scoring below this.
+        :return: A list (whose ``.nodes`` is itself) of ``{node_id, kind,
+            content, score, hop, via_seed}`` dicts, each with the kg_utils
+            contract keys beside them, ``snippet`` included (its ``start`` and
+            ``end`` None).
         :raises ValueError: If *hop* or *max_nodes* is out of range.
         """
+        del context  # no line span to widen
         self._check_expansion(hop, max_nodes)
-        return query.with_neighbourhood(
+        snippets = query.with_neighbourhood(
             self._store,
             query.pack(self._store, q, k=k),
             hop=hop,
-            max_nodes=max_nodes,
+            max_nodes=None,
             rels=rels,
             content=True,
         )
+        return self._with_contract_keys(snippets, min_score, max_nodes, "content")
+
+    def _with_contract_keys(
+        self, results: list[dict[str, Any]], min_score: float, max_nodes: int | None, text_key: str
+    ) -> NodeList:
+        """Add the kg_utils contract keys to results, apply ``min_score`` and the cap.
+
+        :param results: Hits or snippets, best first.
+        :param min_score: Drop results scoring below this.
+        :param max_nodes: Most results to keep; ``None`` for no cap.
+        :param text_key: ``"text"`` for hits; ``"content"`` for snippets, which
+            also get a ``snippet``.
+        :return: The results kept, as a :class:`~kg_utils.contract.NodeList`.
+        """
+        kept = [r for r in results if r.get("score", 0.0) >= min_score]
+        if max_nodes is not None:
+            kept = kept[:max_nodes]
+        best = max((r.get("score", 0.0) for r in kept), default=0.0)
+        store_path = str(self._db_path)
+        for r in kept:
+            text = r.get(text_key) or ""
+            score = r.get("score", 0.0)
+            r["id"] = r["node_id"]
+            r["name"] = text[:80]
+            r["docstring"] = text[:200]
+            r["module_path"] = store_path
+            r["relevance"] = {
+                "semantic": score,
+                "score": score / best if best > 0 else 0.0,
+                "hop": r.get("hop", 0),
+            }
+            if text_key == "content":
+                r["snippet"] = {"path": store_path, "text": text, "start": None, "end": None}
+        return NodeList(kept)
 
     @staticmethod
     def _check_expansion(hop: int, max_nodes: int | None) -> None:

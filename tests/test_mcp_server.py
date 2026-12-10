@@ -57,6 +57,15 @@ class _KeywordModel:
         return vec / np.linalg.norm(vec)
 
 
+class _KeywordEmbedder:
+    """The same vectors as :class:`_KeywordModel`, behind kg_utils' Embedder interface."""
+
+    dim = 384
+
+    def embed_query(self, query: str) -> list[float]:
+        return _KeywordModel().encode(query).tolist()
+
+
 @pytest.fixture(autouse=True)
 def _isolated(tmp_path, monkeypatch):
     monkeypatch.setenv("AGENTKG_PROFILE_ROOT", str(tmp_path / "profiles"))
@@ -175,6 +184,74 @@ def test_query_pack_and_ingest_through_mcp(repo, fake_model):
     assert bad_role.isError and "role must be" in bad_role.content[0].text
     assert stats.structuredContent["turn_count"] == 4
     assert stats_problems(stats.structuredContent) == []
+
+
+def test_query_and_pack_keep_the_kg_utils_contract(repo, fake_model):
+    """kg-rag's generic adapter reads these keys and parameters (fleet item 82 step 5)."""
+    from kg_utils.contract import (  # noqa: PLC0415
+        check_constructor,
+        check_methods,
+        check_pack,
+        check_query,
+    )
+
+    kg = AgentKG(repo, person_id="tester")
+    try:
+        assert check_constructor(AgentKG) == []
+        assert check_methods(AgentKG) == []
+        assert check_query(kg, "database migration testing", k=3) == []
+        assert check_pack(kg, "database migration testing", k=3) == []
+        hits = kg.query("database migration", k=2)
+        assert isinstance(hits, list) and hits.nodes is hits
+        top = hits[0]
+        assert (top["id"], top["name"], top["docstring"]) == (
+            top["node_id"],
+            top["text"][:80],
+            top["text"][:200],
+        )
+        assert top["relevance"]["semantic"] == top["score"]
+        packed = kg.pack("database migration", k=2)
+        assert packed[0]["snippet"] == {
+            "path": str(kg.db_path),
+            "text": packed[0]["content"],
+            "start": None,
+            "end": None,
+        }
+        weakest = min(h["score"] for h in kg.query("database migration testing", k=3))
+        kept = kg.query("database migration testing", k=3, min_score=weakest + 1e-6)
+        assert kept and all(h["score"] > weakest for h in kept)
+    finally:
+        kg.close()
+
+
+def test_query_embeds_with_the_embedder_it_is_given(repo, monkeypatch):
+    """One caller, one model: kg-rag hands every KG the embedder it already holds."""
+    from kg_utils.contract import check_embedder  # noqa: PLC0415
+
+    def refuse(_name):
+        raise AssertionError("AgentKG loaded a model of its own")
+
+    monkeypatch.setattr("agent_kg.store._load_sentence_transformer", refuse)
+    opened = []
+
+    def reopen(embedder):
+        opened.append(AgentKG(repo, person_id="tester", embedder=embedder))
+        return opened[-1]
+
+    try:
+        assert check_embedder(reopen, _KeywordEmbedder(), "database migration") == []
+        own = [
+            (h["id"], h["score"])
+            for h in reopen(_KeywordEmbedder()).query("database migration", k=3)
+        ]
+        monkeypatch.setattr(
+            "agent_kg.store._load_sentence_transformer", lambda _name: _KeywordModel()
+        )
+        opened.append(AgentKG(repo, person_id="tester"))
+        assert own == [(h["id"], h["score"]) for h in opened[-1].query("database migration", k=3)]
+    finally:
+        for kg in opened:
+            kg.close()
 
 
 # ---------------------------------------------------------------------------

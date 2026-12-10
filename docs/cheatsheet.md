@@ -306,6 +306,28 @@ agentkg mcp --manifest   # the tool list as JSON, without opening the graph
 
 ---
 
+## Python API
+
+```python
+from agent_kg import AgentKG
+from kg_utils.embedder import get_embedder
+
+graph = AgentKG("/path/to/repo", person_id="egs")
+hits = graph.query("release checklist", k=8, min_score=0.4)   # drop scores below 0.4
+snippets = graph.pack("release checklist", k=4, min_score=0.4)
+
+# Share one loaded model between several KGs
+graph = AgentKG("/path/to/repo", embedder=get_embedder())
+```
+
+Both methods return a list of dicts (`hits.nodes` is the list itself). Each
+result carries `id`, `name`, `docstring`, `module_path` and `relevance`
+(`semantic` is `score`; `score` is that divided by the best result's), and
+each `pack()` result a `snippet` whose `start` and `end` are `None`.
+`pack()` takes `context` and ignores it.
+
+---
+
 ## Hooks (Auto-Ingest Every Prompt)
 
 Add to `.claude/settings.json`:
@@ -362,7 +384,7 @@ Add to `.claude/settings.json`:
 | `--global` | `wipe` | off | Wipe `~/.kgrag/profiles/<person>/` |
 | `--yes` / `-y` | `wipe` | off | Skip confirmation prompt |
 | `--force` | `install-hooks` | off | Overwrite existing pre-commit hook |
-| `--model TEXT` | `init` | `all-MiniLM-L6-v2` | Embedding model to pre-download |
+| `--model TEXT` | `init` | `BAAI/bge-small-en-v1.5` | Embedding model to pre-download |
 
 ---
 

@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`query()` and `pack()` keep the kg_utils contract** (kgmodule-utils
+  0.35.0, fleet item 82 step 5), so kg-rag can serve AgentKG through its
+  generic adapter. Both still return a list; it is now a
+  `kg_utils.contract.NodeList`, whose `.nodes` is the list itself. Each
+  result gains `id`, `name` (the first 80 characters of its text),
+  `docstring` (the first 200), `module_path` (the store) and `relevance`,
+  beside the old keys; `pack()` results also gain `snippet`, with no line
+  span, since a turn lives only in the store. Both methods take
+  `min_score`, which drops results scoring below it. `pack()` takes
+  `context` and has no lines to widen.
+- **`AgentKG` takes `embedder=`.** Given a `kg_utils.embedder.Embedder`,
+  the store embeds with it and loads no model of its own, so kg-rag serves
+  a conversation graph from the model it already holds. The vectors are
+  the same normalized ones. With none, nothing changes.
+
+### Changed
+
+- **Requires kgmodule-utils 0.35.0**, the release with the contract checks
+  and `embedder=` on `KGModule`. `sentence-transformers` is capped below 6,
+  as kgmodule-utils caps it. The lock moves filelock from 4.2.7 to 4.4.2,
+  which closes 30 security alerts.
+
 ## [0.16.0] - 2026-12-02
 
 ### Added

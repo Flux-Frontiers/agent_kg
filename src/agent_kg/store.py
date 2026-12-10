@@ -128,6 +128,8 @@ class AgentKGStore:
     :param db_path: Path to the SQLite ``.db`` file.
     :param vectors_path: Path to the sqlite-vec vector store file.
     :param embed_model: sentence-transformers model name for embeddings.
+    :param embedder: A ``kg_utils.embedder.Embedder`` the caller already
+        holds; ``None`` loads *embed_model* on first use.
     """
 
     def __init__(
@@ -135,6 +137,7 @@ class AgentKGStore:
         db_path: Path,
         vectors_path: Path,
         embed_model: str = _EMBED_MODEL,
+        embedder: Any = None,
     ) -> None:
         self._db_path = Path(db_path)
         self._vectors_path = Path(vectors_path)
@@ -142,6 +145,7 @@ class AgentKGStore:
         self._db: sqlite3.Connection | None = None
         self._backend = None
         self._embedder = None
+        self._shared_embedder = embedder
         #: Number of nodes whose embedding failed during this store's lifetime.
         self.embed_failures = 0
         self._embed_warned = False
@@ -272,6 +276,8 @@ class AgentKGStore:
 
     def embed(self, text: str) -> list[float]:
         """Return a normalized sentence embedding for ``text``."""
+        if self._shared_embedder is not None:
+            return list(self._shared_embedder.embed_query(text))
         vec = self._get_embedder().encode(text, normalize_embeddings=True)
         return vec.tolist()
 
