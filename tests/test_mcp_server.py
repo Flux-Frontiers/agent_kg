@@ -177,6 +177,44 @@ def test_query_pack_and_ingest_through_mcp(repo, fake_model):
     assert stats_problems(stats.structuredContent) == []
 
 
+def test_query_and_pack_keep_the_kg_utils_contract(repo, fake_model):
+    """kg-rag's generic adapter reads these keys and parameters (fleet item 82 step 5)."""
+    from kg_utils.contract import (  # noqa: PLC0415
+        check_constructor,
+        check_methods,
+        check_pack,
+        check_query,
+    )
+
+    kg = AgentKG(repo, person_id="tester")
+    try:
+        assert check_constructor(AgentKG) == []
+        assert check_methods(AgentKG) == []
+        assert check_query(kg, "database migration testing", k=3) == []
+        assert check_pack(kg, "database migration testing", k=3) == []
+        hits = kg.query("database migration", k=2)
+        assert isinstance(hits, list) and hits.nodes is hits
+        top = hits[0]
+        assert (top["id"], top["name"], top["docstring"]) == (
+            top["node_id"],
+            top["text"][:80],
+            top["text"][:200],
+        )
+        assert top["relevance"]["semantic"] == top["score"]
+        packed = kg.pack("database migration", k=2)
+        assert packed[0]["snippet"] == {
+            "path": str(kg.db_path),
+            "text": packed[0]["content"],
+            "start": None,
+            "end": None,
+        }
+        weakest = min(h["score"] for h in kg.query("database migration testing", k=3))
+        kept = kg.query("database migration testing", k=3, min_score=weakest + 1e-6)
+        assert kept and all(h["score"] > weakest for h in kept)
+    finally:
+        kg.close()
+
+
 # ---------------------------------------------------------------------------
 # AgentKG's canonical surface
 # ---------------------------------------------------------------------------

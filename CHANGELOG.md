@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`query()` and `pack()` keep the kg_utils contract** (kgmodule-utils
+  0.35.0, fleet item 82 step 5), so kg-rag can serve AgentKG through its
+  generic adapter. Both still return a list; it is now a
+  `kg_utils.contract.NodeList`, whose `.nodes` is the list itself. Each
+  result gains `id`, `name` (the first 80 characters of its text),
+  `docstring` (the first 200), `module_path` (the store) and `relevance`,
+  beside the old keys; `pack()` results also gain `snippet`, with no line
+  span, since a turn lives only in the store. Both methods take
+  `min_score`, which drops results scoring below it. `pack()` takes
+  `context` and has no lines to widen.
+
 ## [0.16.0] - 2026-12-02
 
 ### Added
