@@ -28,7 +28,7 @@ The graph is split into two stores:
 - **Per-repo conversation graph** (`.agentkg/`) — turns, topics, entities, intents, tasks, summaries
 - **Global user profile** (`~/.kgrag/profiles/<person>/`) — preferences, expertise, style, commitments, interests; never pruned
 
-Embeddings use `all-MiniLM-L6-v2` (384-dim) via `sentence-transformers` + sqlite-vec. Structure is treated as ground truth; semantic search is strictly a retrieval accelerant.
+Embeddings use `BAAI/bge-small-en-v1.5` (384-dim) via `sentence-transformers` + sqlite-vec. Structure is treated as ground truth; semantic search is strictly a retrieval accelerant.
 
 ---
 
@@ -374,6 +374,56 @@ Leave `AGENTKG_REPO` unset in a user-scope entry. The server then resolves `.` a
 each project's working directory, so one entry serves every repository. Point `command`
 at an absolute path rather than a single repository's `.venv`, because MCP servers do
 not reliably inherit the login shell `PATH`.
+
+---
+
+## Python API
+
+From Python, open the graph with `AgentKG`:
+
+```python
+from agent_kg import AgentKG
+
+graph = AgentKG("/path/to/repo", person_id="egs")
+
+hits = graph.query("release checklist", k=8, min_score=0.4)
+for hit in hits:
+    print(f"{hit['relevance']['semantic']:.3f}  {hit['name']}")
+
+snippets = graph.pack("release checklist", k=4)
+for snippet in snippets:
+    print(snippet["content"])
+```
+
+`query()` and `pack()` return a list of dicts. The list is a
+`kg_utils.contract.NodeList`, so `hits.nodes` is the list itself. Beside
+`node_id`, `kind`, `score` and `text` (`content` in a pack), each result
+carries the keys the kg_utils contract names:
+
+| Key | Value |
+|---|---|
+| `id` | The node id |
+| `name` | The first 80 characters of the text |
+| `docstring` | The first 200 characters |
+| `module_path` | The path of the store |
+| `relevance` | `semantic` is `score`; `score` is that divided by the best result's |
+| `snippet` | `path`, `text`, `start` and `end` (`pack()` only) |
+
+Both methods take `min_score`, which drops results scoring below it.
+`pack()` also takes `context` and ignores it: a turn lives only in the
+store and has no lines to widen, so `start` and `end` are `None`.
+
+To share one loaded model between several KGs, pass `embedder=`. The store
+then embeds with it and loads no model of its own:
+
+```python
+from kg_utils.embedder import get_embedder
+
+embedder = get_embedder()               # BAAI/bge-small-en-v1.5
+graph = AgentKG("/path/to/repo", embedder=embedder)
+```
+
+Without `embedder=`, `AgentKG` loads its model on first use.
 
 ---
 
