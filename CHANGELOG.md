@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-10
+
 ### Added
 
 - **`query()` and `pack()` keep the kg_utils contract** (kgmodule-utils

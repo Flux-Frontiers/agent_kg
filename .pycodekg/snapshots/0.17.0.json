@@ -1,0 +1,149 @@
+{
+  "key": "0.17.0",
+  "branch": "release/0.17.0",
+  "timestamp": "2026-12-10T13:41:09.190091+00:00",
+  "version": "0.17.0",
+  "subject": "repo:agent-kg",
+  "tool": "pycode-kg",
+  "tool_version": "0.30.0",
+  "tree_hash": "541fdf62f7bc83ddb027ca351b3cf7ea11bdea2c",
+  "metrics": {
+    "db_path": ".pycodekg/graph.sqlite",
+    "total_nodes": 4714,
+    "meaningful_nodes": 330,
+    "total_edges": 3672,
+    "node_counts": {
+      "class": 22,
+      "function": 157,
+      "method": 120,
+      "module": 31,
+      "symbol": 4384
+    },
+    "edge_counts": {
+      "ATTR_ACCESS": 1398,
+      "CALLS": 1589,
+      "CONTAINS": 299,
+      "IMPORTS": 252,
+      "INHERITS": 5,
+      "RESOLVES_TO": 129
+    },
+    "module_count": 31,
+    "class_count": 22,
+    "function_count": 157,
+    "method_count": 120,
+    "docstring_coverage": 0.779,
+    "snapshot_count": 9,
+    "module_node_counts": {
+      "src/agent_kg/__init__.py": 4,
+      "src/agent_kg/app.py": 218,
+      "src/agent_kg/assemble.py": 85,
+      "src/agent_kg/cli/__init__.py": 1,
+      "src/agent_kg/cli/main.py": 498,
+      "src/agent_kg/consolidate.py": 32,
+      "src/agent_kg/graph.py": 259,
+      "src/agent_kg/hooks/resolve_repo_root.py": 44,
+      "src/agent_kg/importer.py": 123,
+      "src/agent_kg/index.py": 66,
+      "src/agent_kg/ingest.py": 184,
+      "src/agent_kg/kg.py": 2,
+      "src/agent_kg/mcp/__init__.py": 1,
+      "src/agent_kg/mcp/server.py": 105,
+      "src/agent_kg/nlp/__init__.py": 2,
+      "src/agent_kg/nlp/entities.py": 59,
+      "src/agent_kg/nlp/intent.py": 78,
+      "src/agent_kg/nlp/preferences.py": 66,
+      "src/agent_kg/nlp/topics.py": 57,
+      "src/agent_kg/onboard.py": 44,
+      "src/agent_kg/outcomes.py": 298,
+      "src/agent_kg/prune.py": 153,
+      "src/agent_kg/query.py": 102,
+      "src/agent_kg/schema.py": 126,
+      "src/agent_kg/session.py": 65,
+      "src/agent_kg/snapshots.py": 32,
+      "src/agent_kg/store.py": 409,
+      "src/agent_kg/summarize.py": 72,
+      "src/agent_kg/transcript.py": 391,
+      "src/agent_kg/user_profile.py": 259,
+      "src/agent_kg/viz.py": 186
+    },
+    "coverage_documented": 257,
+    "coverage_total": 330,
+    "critical_issues": 4,
+    "complexity_median": 6
+  },
+  "hotspots": [
+    {
+      "name": "m:src/agent_kg/store.py:AgentKGStore._get_db",
+      "callers": 19,
+      "callees": 2,
+      "risk_level": "low"
+    },
+    {
+      "name": "fn:src/agent_kg/cli/main.py:_resolve_kg",
+      "callers": 13,
+      "callees": 1,
+      "risk_level": "low"
+    },
+    {
+      "name": "m:src/agent_kg/user_profile.py:UserProfileStore._get_db",
+      "callers": 8,
+      "callees": 0,
+      "risk_level": "low"
+    },
+    {
+      "name": "m:src/agent_kg/store.py:AgentKGStore.get_node",
+      "callers": 8,
+      "callees": 2,
+      "risk_level": "low"
+    },
+    {
+      "name": "fn:src/agent_kg/outcomes.py:_table",
+      "callers": 7,
+      "callees": 1,
+      "risk_level": "low"
+    },
+    {
+      "name": "m:src/agent_kg/store.py:AgentKGStore.add_edge",
+      "callers": 7,
+      "callees": 2,
+      "risk_level": "low"
+    },
+    {
+      "name": "m:src/agent_kg/user_profile.py:UserProfileStore.get_by_kind",
+      "callers": 6,
+      "callees": 2,
+      "risk_level": "low"
+    },
+    {
+      "name": "m:src/agent_kg/store.py:AgentKGStore._get_backend",
+      "callers": 6,
+      "callees": 1,
+      "risk_level": "low"
+    },
+    {
+      "name": "m:src/agent_kg/store.py:AgentKGStore.get_nodes_by_kind",
+      "callers": 5,
+      "callees": 2,
+      "risk_level": "low"
+    },
+    {
+      "name": "m:src/agent_kg/store.py:AgentKGStore.embed",
+      "callers": 5,
+      "callees": 1,
+      "risk_level": "low"
+    }
+  ],
+  "issues": [
+    "[WARN] Moderate docstring coverage (77.9%) \u2014 semantic retrieval quality is degraded for undocumented nodes; BM25 is as effective as embeddings without docstrings",
+    "[WARN] 2 dead-code candidates found (`store.py:upsert_node_with_embedding`, `graph.py:should_prune`) -- no callers in code or tests; verify against downstream consumers, then remove or archive",
+    "[INFO] 21 definitions are unused in production code but exercised by tests -- likely public API for downstream packages; not counted against the quality grade",
+    "[WARN] `store.py` has 37 functions/methods/classes -- consider splitting into focused submodules"
+  ],
+  "vs_previous": null,
+  "vs_baseline": {
+    "nodes": 1513,
+    "edges": 407,
+    "coverage_delta": -0.03199999999999992,
+    "critical_issues_delta": 2
+  }
+}

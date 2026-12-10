@@ -1,35 +1,34 @@
-# Release Notes -- v0.16.0
+# Release Notes -- v0.17.0
 
-> Released: 2026-12-02
+> Released: 2026-12-10
 
-This release finishes the transcript event layer. `agentkg outcomes --rules`
-shows corrections that resemble a rule you had already written down, and
-ingest stops labeling assistant turns with an intent.
+AgentKG 0.17.0 keeps the kg_utils contract, so kg-rag can serve a
+conversation graph through its generic adapter, and `AgentKG` can share an
+embedding model the caller already holds. The old result keys stay.
 
 ## What changed
 
-**Rule recurrence.** `agentkg outcomes --rules` adds a section to the
-report. It finds the memory notes, `CLAUDE.md` and `AGENTS.md` files that
-your sessions edited, splits them into rules, and lists later corrections
-whose wording is close to one of them (cosine 0.75 or more). A rule is
-compared only with corrections from the repos whose sessions wrote it;
-`~/.claude/CLAUDE.md` is compared with every repo. The matches are
-candidates to read, because a shared subject also scores high. Embeddings
-are computed in memory when the report runs, so stores stay read-only and
-searches are unchanged.
+**`query()` and `pack()` return a `NodeList`.** Both still return a list of
+dicts; the list is now a `kg_utils.contract.NodeList`, whose `.nodes` is the
+list itself. Each result gains `id`, `name`, `docstring`, `module_path` and
+`relevance` beside the old keys, and each `pack()` result a `snippet` with
+no line span. Both methods take `min_score`, which drops results scoring
+below it.
 
-**Cleaner ingest.** Assistant turns no longer get an intent node; assistant
-prose was being filed as corrections. Turn text is now stored without the
-harness's own blocks (`system-reminder`, `ide_selection` and the like),
-while your own angle-bracket text, pasted content and line breaks are kept.
+**`AgentKG` takes `embedder=`.** Given a `kg_utils.embedder.Embedder`, the
+store embeds with it and loads no model of its own. The vectors are the same
+normalized ones. Without one, nothing changes.
 
-**CI.** The CI workflow's token is now read-only.
+**Docs.** The README and cheatsheet gain a Python API passage, and both now
+name the embedding model the code uses, `BAAI/bge-small-en-v1.5`.
+
+**Dependencies.** AgentKG requires kgmodule-utils 0.35.0 and caps
+sentence-transformers below 6, as kgmodule-utils does. The lock carries
+filelock 4.4.2, which closes 30 security alerts.
 
 ## Upgrading
 
-Nothing to migrate. Existing turn and intent nodes are left as they are;
-only new turns use the new rules. `--rules` loads the embedding model, so
-it takes a few seconds longer than the plain report.
+No migration is needed; existing stores and hooks work as they are.
 
 ---
 
