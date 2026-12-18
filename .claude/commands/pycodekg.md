@@ -2,7 +2,7 @@
 
 Activate expert knowledge for installing, configuring, and using the PyCodeKG MCP server.
 
-Read and follow the instructions in `.claude/skills/pycodekg/SKILL.md`, then assist the user with their PyCodeKG request.
+Read and follow the instructions in `~/.claude/skills/pycodekg/SKILL.md`, then assist the user with their PyCodeKG request.
 
 If the user provided an argument (e.g. `/pycodekg query_codebase`), treat it as their specific question or task within the PyCodeKG domain.
 

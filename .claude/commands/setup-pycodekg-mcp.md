@@ -275,7 +275,7 @@ Run the install script (from the `pycode_kg` repo root):
 bash scripts/install-skill.sh
 ```
 
-Or manually copy from `.claude/skills/pycodekg/` to the target directories above.
+Or manually copy pycode_kg's `plugin/skills/pycodekg/` to the target directories above.
 
 Reload VS Code (`Cmd+Shift+P` → "Developer: Reload Window") for Kilo Code to pick up the new skill.
 
