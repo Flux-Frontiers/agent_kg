@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- The copies of the `pycodekg` and `pycodekg-thorough-analysis` Claude Code
+  skills in `.claude/skills`. The skills now live in pycode_kg at
+  `plugin/skills/`.
 - The copy of the `dockg` Claude Code skill in `.claude/skills/dockg`. The
   skill now lives in doc_kg at `plugin/skills/dockg/SKILL.md`.
 
