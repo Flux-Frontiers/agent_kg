@@ -7,8 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The `agent-kg` Claude Code skill moved to `plugin/skills/agent-kg/`.
+  `.claude/skills/agent-kg` is now a symlink to it; `scripts/install-skill.sh`,
+  `/agentkg` and `/sync-mcp-docs` use the new path.
+
 ### Removed
 
+- The `skill-creator` and `documentation-lookup` skills in
+  `.claude/skills`. They are general-purpose skills, not part of agent-kg.
 - The copies of the `pycodekg` and `pycodekg-thorough-analysis` Claude Code
   skills in `.claude/skills`. The skills now live in pycode_kg at
   `plugin/skills/`.
