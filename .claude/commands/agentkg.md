@@ -2,7 +2,7 @@
 
 Activate expert knowledge for installing, configuring, and using AgentKG -- conversational memory as a live, queryable knowledge graph.
 
-Read and follow the instructions in `.claude/skills/agent-kg/SKILL.md`, then assist the user with their AgentKG request.
+Read and follow the instructions in `plugin/skills/agent-kg/SKILL.md`, then assist the user with their AgentKG request.
 
 If the user provided an argument (e.g. `/agentkg assemble`), treat it as their specific question or task within the AgentKG domain.
 

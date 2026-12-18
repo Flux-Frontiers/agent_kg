@@ -37,7 +37,7 @@ TOOL INVENTORY (from src/agent_kg/mcp/server.py):
 
 ## Step 1: Update the AgentKG Skill (primary)
 
-### `.claude/skills/agent-kg/SKILL.md`
+### `plugin/skills/agent-kg/SKILL.md`
 
 - **Frontmatter `description:`** — ensure the MCP surface is represented. The
   `agentkg mcp` command must be mentioned; if the description enumerates capabilities,
@@ -96,7 +96,7 @@ Fix any inconsistency before proceeding.
 
 1. Stage the modified files (only those you actually changed):
    ```bash
-   git add .claude/skills/agent-kg/SKILL.md README.md docs/cheatsheet.md
+   git add plugin/skills/agent-kg/SKILL.md README.md docs/cheatsheet.md
    ```
    Add `CLAUDE.md` if it was modified.
 
@@ -107,7 +107,7 @@ Fix any inconsistency before proceeding.
    Updated tool inventory: [list added/removed/changed tools]
 
    Files updated:
-   - .claude/skills/agent-kg/SKILL.md: ...
+   - plugin/skills/agent-kg/SKILL.md: ...
    - README.md: ...
    - docs/cheatsheet.md: ...
    ```
