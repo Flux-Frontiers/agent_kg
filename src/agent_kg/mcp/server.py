@@ -17,6 +17,10 @@ description, the server's instructions are generated from them, and::
 
 prints the whole list as JSON without opening the graph.
 
+The server starts only for a repository that already has a graph
+(``.agentkg/graph.sqlite``, or the file ``--db`` names). It refuses any other
+and creates nothing there; see :func:`build_server`.
+
 Configuration via environment, as the installers write it:
 
   AGENTKG_REPO      — repository whose graph is served, when ``--repo`` is
@@ -37,7 +41,7 @@ from kg_utils.embed import DEFAULT_MODEL
 from kg_utils.mcp import Context, KGServer, kg_from, make_server
 
 from agent_kg import __version__
-from agent_kg.graph import AgentKG
+from agent_kg.graph import _AGENTKG_DIR, _DB_NAME, AgentKG
 from agent_kg.schema import NodeKind
 
 PREAMBLE = (
@@ -214,6 +218,13 @@ def build_server(
     The person and the session to resume come from ``AGENTKG_PERSON`` and
     ``AGENTKG_SESSION``, read when a client session opens the graph.
 
+    A repository with no graph is refused at session start and nothing is
+    created in it. ``AgentKG`` creates ``.agentkg/`` when it is constructed, and
+    the auto-ingest hooks fire wherever that directory exists, so serving an
+    unprepared project would turn them on there. The check is here, before the
+    graph is opened; the one in ``kg_utils.mcp`` runs after, too late for a
+    store that creates itself.
+
     :param repo: Repository whose ``.agentkg/`` graph is served.
     :param db: Graph database; ``None`` for ``<repo>/.agentkg/graph.sqlite``.
     :param vectors: Vector store; ``None`` for ``<repo>/.agentkg/vectors.sqlite``.
@@ -221,8 +232,16 @@ def build_server(
     :return: The server; serve it with :func:`kg_utils.mcp.run`.
     """
     root = Path(repo).resolve()
+    graph = Path(db) if db else root / _AGENTKG_DIR / _DB_NAME
 
     def open_kg() -> AgentKG:
+        if not graph.exists():
+            advice = (
+                "Point --db at an existing graph."
+                if db
+                else f"To start one in this project, run: agentkg stats --repo {root}"
+            )
+            raise RuntimeError(f"agentkg: no graph at {graph}. {advice}")
         return AgentKG(
             root,
             person_id=os.environ.get("AGENTKG_PERSON", "default"),

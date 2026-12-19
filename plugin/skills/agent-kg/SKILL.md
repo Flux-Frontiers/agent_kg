@@ -152,6 +152,10 @@ agentkg mcp              # starts the MCP server (stdio transport); agentkg-mcp 
 agentkg mcp --manifest   # the live tool list as JSON
 ```
 
+The server starts only for a repo that has a store (`.agentkg/graph.sqlite`); anywhere
+else it exits with `agentkg: no graph at <path>` and creates nothing. To start a store,
+run `agentkg stats --repo .` there once.
+
 | Tool | Purpose |
 |---|---|
 | `stats()` | Node/edge counts by kind, session and turn count, person |
@@ -169,6 +173,7 @@ agentkg mcp --manifest   # the live tool list as JSON
 
 The first five are the fleet's canonical names, the same on every KG server; the
 `agent_kg_*` names were retired in 0.14.0 with no aliases.
+See `references/tools.md` in this skill for every MCP tool and its parameters, generated from the server.
 
 ## Hooks (Auto-Ingest)
 

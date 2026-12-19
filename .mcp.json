@@ -28,22 +28,6 @@
         "TASK_DB_PATH": "${HOME}/.claude/tasks",
         "WORKSPACE_ID": "code_kg"
       }
-    },
-    "pycodekg": {
-      "command": "${HOME}/.local/bin/pycodekg",
-      "args": [
-        "mcp",
-        "--repo",
-        "."
-      ]
-    },
-    "dockg": {
-      "command": "${HOME}/.local/bin/dockg",
-      "args": [
-        "mcp",
-        "--repo",
-        "."
-      ]
     }
   }
 }

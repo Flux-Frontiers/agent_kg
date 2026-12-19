@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "agentkg": {
+      "command": "${CLAUDE_PLUGIN_ROOT}/bin/agentkg-mcp",
+      "args": [
+        "--repo",
+        "${CLAUDE_PROJECT_DIR}"
+      ]
+    }
+  }
+}

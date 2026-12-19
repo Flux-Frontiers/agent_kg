@@ -52,17 +52,22 @@ Embeddings use `BAAI/bge-small-en-v1.5` (384-dim) via `sentence-transformers` + 
 ## Quick Start
 
 ```bash
-# 1. Download the embedding model and create your profile directory
+# 1. Install the agentkg command, for use from any directory
+uv tool install agent-kg
+
+# 2. Download the embedding model and create your profile directory
 agentkg init --person <you>
 
-# 2. Run the onboarding interview
+# 3. Run the onboarding interview
 agentkg onboard --person <you>
 
-# 3. Check your profile
+# 4. Check your profile
 agentkg profile --person <you>
 ```
 
 Embeddings are on by default. `init` pre-warms the model cache so the first `ingest` does not pause to download.
+
+`agentkg` is a tool, installed once and run from any repository; the Claude Code plugin runs that copy. To import AgentKG as a library instead, `pip install agent-kg`. The bootstrap script, the Poetry setup and the optional extras are in [Installation](#installation).
 
 ---
 
@@ -152,7 +157,7 @@ curl -fsSL https://raw.githubusercontent.com/Flux-Frontiers/agent_kg/main/script
 
 The script is idempotent. Re-run it to pick up a new release.
 
-It performs nine steps:
+It performs ten steps:
 
 1. Installs `SKILL.md` into the Claude Code, Kilo Code, and generic agent skill
    directories
@@ -161,11 +166,13 @@ It performs nine steps:
 4. Installs `agent-kg` if the `agentkg` CLI is not already present
 5. Runs `agentkg init` to download the embedding model, then installs the spaCy
    `en_core_web_sm` model
-6. Runs `agentkg install-hooks` to deploy the three auto-ingest hooks
-7. Writes `.mcp.json` for Claude Code and Kilo Code, and optionally registers a
+6. Runs `agentkg stats --repo` on the target repository, which creates its
+   conversation store, `.agentkg/graph.sqlite`
+7. Runs `agentkg install-hooks` to deploy the three auto-ingest hooks
+8. Writes `.mcp.json` for Claude Code and Kilo Code, and optionally registers a
    user-scope MCP server in `~/.claude.json`
-8. Writes `.vscode/mcp.json` for GitHub Copilot
-9. Writes `cline_mcp_settings.json` for Cline
+9. Writes `.vscode/mcp.json` for GitHub Copilot
+10. Writes `cline_mcp_settings.json` for Cline
 
 Unlike the other KGRAG tools, there is no graph build step. The conversation graph
 fills in as you converse.
@@ -326,6 +333,17 @@ graph. `agentkg-mcp` is the same command under its older name.
 agentkg mcp   # stdio transport
 ```
 
+The server starts only for a repository that has a conversation store,
+`.agentkg/graph.sqlite` (or the file `--db` names). In any other repository it exits
+with `agentkg: no graph at <path>` and creates nothing. To start a store in a
+repository, run a repo-scoped command there once:
+
+```bash
+agentkg stats --repo .
+```
+
+`install-skill.sh` does this for the repository it runs in.
+
 Configure in `.mcp.json` (Claude Code / Kilo Code):
 
 ```json
@@ -342,6 +360,44 @@ Configure in `.mcp.json` (Claude Code / Kilo Code):
   }
 }
 ```
+
+### Claude Code plugin
+
+In Claude Code, the `agentkg` plugin replaces the `.mcp.json` entry above. It starts
+the server for the open project and adds the `agent-kg` skill.
+
+1. Install the tool globally. The plugin runs it and never installs Python:
+
+   ```bash
+   uv tool install agent-kg
+   ```
+
+2. Add the fleet marketplace and install the plugin:
+
+   ```
+   /plugin marketplace add Flux-Frontiers/KGRAG
+   /plugin install agentkg@flux-frontiers
+   ```
+
+3. In `/plugin`, turn on auto-update for the `flux-frontiers` marketplace to get each
+   release.
+
+Under the plugin, tools are named `mcp__plugin_agentkg_agentkg__<tool>` and the skill
+`agentkg:agent-kg`. Remove any `agent-kg` entry from the project's `.mcp.json` and from
+`~/.claude.json`, or Claude Code starts a second server for the same graph.
+
+The plugin passes the project directory as `--repo` and sets no environment variables.
+The server serves the `default` profile unless `AGENTKG_PERSON` is set in its
+environment. The server starts only in a project that has a conversation store; in
+any other project it creates nothing. To start a store, run `agentkg stats --repo .`
+in the project, then restart Claude Code.
+
+The plugin does not install the auto-ingest hooks. To install them, see
+[Hooks (Auto-Ingest)](#hooks-auto-ingest).
+
+To regenerate the plugin's files after changing a tool, run
+`agentkg mcp --write-plugin plugin` from the repo root; `tests/test_plugin.py` fails
+until you do.
 
 ### Environment variables
 
@@ -371,7 +427,8 @@ bash scripts/install-skill.sh --global-mcp --person egs
 ```
 
 Leave `AGENTKG_REPO` unset in a user-scope entry. The server then resolves `.` against
-each project's working directory, so one entry serves every repository. Point `command`
+each project's working directory, so one entry serves every repository that has a
+conversation store. Point `command`
 at an absolute path rather than a single repository's `.venv`, because MCP servers do
 not reliably inherit the login shell `PATH`.
 

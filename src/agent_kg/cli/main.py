@@ -1343,10 +1343,14 @@ def _build_mcp_server(repo: Path, db: Path | None, vectors: Path | None, model: 
     return build_server(repo, db, vectors, model)
 
 
+# package= is explicit: an editable install maps no import name to its
+# distribution, so kg_utils cannot find it for --write-plugin. skill= is
+# explicit too: the server is named agentkg but the skill folder is agent-kg,
+# and the generated references/tools.md belongs in plugin/skills/agent-kg/.
 #: ``agentkg mcp [--repo DIR] [--db FILE] [--vectors FILE] [--model NAME]
 #: [--transport stdio|streamable-http] [--host H] [--port N] [--manifest]``,
 #: the fleet's standard MCP command from kg_utils.mcp.
-mcp_command = add_mcp_command(cli, _build_mcp_server)
+mcp_command = add_mcp_command(cli, _build_mcp_server, package="agent-kg", skill="agent-kg")
 
 
 if __name__ == "__main__":

@@ -45,6 +45,8 @@
 #        b. pip install from git+https (fallback, needs git)
 #   5. Runs `agentkg init` to download the embedding model and create the
 #      profile directory, plus the spaCy en_core_web_sm model
+#   5b. Runs `agentkg stats` on the target repo, which creates its
+#      conversation store (.agentkg/graph.sqlite)
 #   6. Runs `agentkg install-hooks` to deploy the three auto-ingest hooks
 #   7. Writes the provider MCP configs as requested
 #   8. Prints a final summary and the remaining manual steps
@@ -425,6 +427,21 @@ else
             echo "           ${_PY_BIN} -m pip install 'en_core_web_sm @ ${_SPACY_WHEEL}'"
         fi
     fi
+fi
+
+# -- Step 5b: Create the conversation store -----------------------------------
+# The hooks fire only where .agentkg/ exists, and the MCP server starts only
+# where .agentkg/graph.sqlite does; neither creates the store. Any repo-scoped
+# command does, so run the lightest one here.
+echo ""
+echo "-- Step 5b: Creating the conversation store -------"
+echo ""
+
+if [ -n "$DRY_RUN" ]; then
+    echo "  [dry-run] would run: agentkg stats --repo ${TARGET_REPO} --person ${PERSON}"
+else
+    "$AGENTKG_BIN" stats --repo "$TARGET_REPO" --person "$PERSON" >/dev/null
+    echo "  [ok] ${GRAPH_DB}"
 fi
 
 # -- Step 6: Deploy the auto-ingest hooks -------------------------------------

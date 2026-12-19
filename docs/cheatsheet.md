@@ -275,6 +275,16 @@ agentkg mcp              # stdio transport
 agentkg mcp --manifest   # the tool list as JSON, without opening the graph
 ```
 
+The server starts only for a repo that has a store (`.agentkg/graph.sqlite`);
+anywhere else it exits with `agentkg: no graph at <path>` and creates nothing.
+To start a store, run `agentkg stats --repo .` there once.
+
+With the Claude Code plugin, each tool is named
+`mcp__plugin_agentkg_agentkg__<tool>`, for example
+`mcp__plugin_agentkg_agentkg__query`. Every tool and its parameters are listed
+in `plugin/skills/agent-kg/references/tools.md`, which is generated from the
+server.
+
 `.mcp.json` config (Claude Code / Kilo Code):
 
 ```json
