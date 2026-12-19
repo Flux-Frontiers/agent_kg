@@ -156,7 +156,8 @@ SYNTH_BACKEND=omlx SYNTH_ENDPOINT=http://box:8080/v1 SYNTH_MODEL=my-model \
 Install the local/cloud backends with the `local` extra (`pip install -e ".[local]"`,
 which adds `openai`). If the chosen backend is unavailable, errors, or returns empty
 output, the summarizer **degrades to a deterministic extractive summary** (first + last
-sentence) rather than failing. Sampling: `temperature=0.2`, `max_tokens=512`.
+sentence) rather than failing. Sampling: `max_tokens=512`, and `temperature=0.2` for
+the synth backends (anthropic 2.23.0 takes no temperature).
 
 ---
 
@@ -278,6 +279,15 @@ agentkg mcp --manifest   # the tool list as JSON, without opening the graph
 The server starts only for a repo that has a store (`.agentkg/graph.sqlite`);
 anywhere else it exits with `agentkg: no graph at <path>` and creates nothing.
 To start a store, run `agentkg stats --repo .` there once.
+
+Claude Code plugin (it runs the global tool and replaces an `agent-kg` entry in
+`.mcp.json` or `~/.claude.json`; remove that entry):
+
+```bash
+uv tool install agent-kg                         # the copy the plugin runs
+/plugin marketplace add Flux-Frontiers/KGRAG     # in Claude Code
+/plugin install agentkg@flux-frontiers
+```
 
 With the Claude Code plugin, each tool is named
 `mcp__plugin_agentkg_agentkg__<tool>`, for example

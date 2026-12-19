@@ -43,7 +43,8 @@ class SummarizerConfig:
                            per-backend default resolved by ``kg_utils``).
     :param synth_model: Model-id override for the synth backends (empty = default).
     :param synth_api_key: Bearer token / OpenAI key for the ``openai`` backend.
-    :param temperature: Sampling temperature (lower = more deterministic).
+    :param temperature: Sampling temperature (lower = more deterministic), for
+                        the synth backends; anthropic 2.23.0 has no such argument.
     :param max_tokens: Maximum tokens in the summary.
     """
 
@@ -120,7 +121,6 @@ class Summarizer:
             msg = client.messages.create(
                 model=self._config.primary_model,
                 max_tokens=self._config.max_tokens,
-                temperature=self._config.temperature,
                 messages=[{"role": "user", "content": prompt}],
             )
             block = msg.content[0] if msg.content else None
