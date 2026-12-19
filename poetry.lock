@@ -1603,14 +1603,14 @@ referencing = ">=0.31.0"
 
 [[package]]
 name = "kgmodule-utils"
-version = "0.35.0"
+version = "0.37.0"
 description = "Shared types, graph store, semantic index, and pipeline base for the KGModule SDK"
 optional = false
 python-versions = "<3.14,>=3.12"
 groups = ["main"]
 files = [
-    {file = "kgmodule_utils-0.35.0-py3-none-any.whl", hash = "sha256:d495a6d595a58f5fbad36150e7a32009fb063529adb633b4cedbe2a74b760ebd"},
-    {file = "kgmodule_utils-0.35.0.tar.gz", hash = "sha256:d0a73c6963be478e4c2dabaa21afe8c74bd10eae77616cb49e08f1174f75bb50"},
+    {file = "kgmodule_utils-0.37.0-py3-none-any.whl", hash = "sha256:f08c5ab196abb003cb46ed6384431f752a15f08691f8660b8a1e777abd4ce2bf"},
+    {file = "kgmodule_utils-0.37.0.tar.gz", hash = "sha256:dc0b825bfd5cdff2a8c73ba9346a9bf014583a51eefee53b966831fa2d6086f7"},
 ]
 
 [package.dependencies]
@@ -5113,4 +5113,4 @@ viz = ["pyvis", "streamlit"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<3.14"
-content-hash = "88721b67de0f4d77a5f947b4f659679d24a6a277895dad4e2e9d94ec659567b6"
+content-hash = "5ce07d5884e836dab36ac90666d24e427875e44fa799676c0b276d13b4668f95"

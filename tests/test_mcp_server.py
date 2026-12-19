@@ -310,6 +310,56 @@ def test_explicit_paths_are_honoured(tmp_path):
 
 
 # ---------------------------------------------------------------------------
+# A project with no store
+# ---------------------------------------------------------------------------
+
+
+def _messages(exc: BaseException):
+    """The error and, for an exception group, every error inside it."""
+    yield str(exc)
+    for inner in getattr(exc, "exceptions", ()):
+        yield from _messages(inner)
+
+
+def test_a_project_without_a_store_is_refused_and_nothing_is_created(tmp_path):
+    """Opening the graph would create ``.agentkg/``, which turns the hooks on there."""
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    with pytest.raises(BaseException) as info:
+        _session(build_server(empty), lambda c: c.call_tool("stats", {}))
+    text = " ".join(_messages(info.value))
+    assert f"agentkg: no graph at {empty.resolve() / '.agentkg' / 'graph.sqlite'}" in text
+    assert f"agentkg stats --repo {empty.resolve()}" in text
+    assert list(empty.iterdir()) == []
+
+
+def test_a_store_started_with_the_command_the_refusal_names_is_served(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    made = CliRunner().invoke(cli, ["stats", "--repo", str(project), "--person", "tester"])
+    assert made.exit_code == 0, made.output
+    stats = _session(build_server(project), lambda c: c.call_tool("stats", {}))
+    assert not stats.isError and stats.structuredContent["turn_count"] == 0
+    assert stats_problems(stats.structuredContent) == []
+
+
+def test_an_explicit_db_decides_whether_there_is_a_store(repo, tmp_path):
+    """``--db`` names the graph that is opened, so it is the one that must exist."""
+    with pytest.raises(BaseException) as info:
+        _session(build_server(repo, db=tmp_path / "nope.sqlite"), lambda c: c.list_tools())
+    assert f"agentkg: no graph at {tmp_path / 'nope.sqlite'}" in " ".join(_messages(info.value))
+    assert not (tmp_path / "nope.sqlite").exists()
+
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    stats = _session(
+        build_server(elsewhere, db=repo / ".agentkg" / "graph.sqlite"),
+        lambda c: c.call_tool("stats", {}),
+    )
+    assert not stats.isError and stats.structuredContent["turn_count"] == 3
+
+
+# ---------------------------------------------------------------------------
 # The command
 # ---------------------------------------------------------------------------
 
@@ -319,6 +369,16 @@ def test_manifest_answers_and_opens_nothing(tmp_path):
     assert result.exit_code == 0, result.output
     assert json.loads(result.output)["canonical"] == list(CANONICAL_TOOLS)
     assert not (tmp_path / ".agentkg").exists()
+
+
+def test_write_plugin_answers_and_opens_nothing(tmp_path):
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    out = tmp_path / "out"
+    result = CliRunner().invoke(cli, ["mcp", "--repo", str(empty), "--write-plugin", str(out)])
+    assert result.exit_code == 0, result.output
+    assert (out / ".mcp.json").is_file()
+    assert list(empty.iterdir()) == []
 
 
 def test_agentkg_repo_scopes_the_server_unless_repo_is_given(repo, tmp_path, monkeypatch, capsys):
@@ -382,3 +442,30 @@ def test_stdio_subprocess_serves(repo, tmp_path):
     err = (tmp_path / "stderr.log").read_text(encoding="utf-8")
     assert "agentkg MCP server starting (stdio)" in err
     assert f"repo    : {repo.resolve()}" in err
+
+
+def test_stdio_subprocess_refuses_a_project_without_a_store(tmp_path):
+    """What the plugin runs in every project: ``agentkg mcp --repo <project>``."""
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from agent_kg.mcp.server import main; main()",
+            "--repo",
+            str(empty),
+        ],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        env={
+            **os.environ,
+            "PYTHONPATH": _SRC,
+            "AGENTKG_PROFILE_ROOT": str(tmp_path / "profiles"),
+        },
+    )
+    assert proc.returncode != 0
+    assert f"agentkg stats --repo {empty.resolve()}" in proc.stderr
+    assert list(empty.iterdir()) == []
