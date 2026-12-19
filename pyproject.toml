@@ -50,7 +50,7 @@ packages = [{ include = "agent_kg", from = "src" }]
 # ---------------------------------------------------------------------------
 [project]
 name = "agent-kg"
-version = "0.17.0"
+version = "0.18.0"
 description = "Conversational memory as a knowledge graph"
 readme = "README.md"
 license = "Elastic-2.0"
@@ -172,7 +172,7 @@ root = ["src"]
 
 [tool.ty.rules]
 # Be lenient about third-party stubs (mirrors mypy's ignore_missing_imports).
-unresolved-import = "ignore"
+import-not-found = "ignore"
 # Honor existing `# type: ignore` / `# ty: ignore` suppressions even when the
 # underlying error doesn't fire in a given install (e.g. optional extras absent
 # in lean CI), rather than failing the build on a seemingly "unused" ignore.

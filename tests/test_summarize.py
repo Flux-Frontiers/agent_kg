@@ -5,7 +5,10 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from unittest.mock import patch
+
+import pytest
 
 from agent_kg.summarize import Summarizer, SummarizerConfig
 
@@ -181,3 +184,26 @@ def test_primary_backend_none_falls_back_to_extractive() -> None:
             "Decision made. Question raised."
         )
     assert result == "Decision made. ... Question raised."
+
+
+def test_primary_backend_call_matches_installed_sdk(monkeypatch) -> None:
+    # The SDK is the network boundary: replace only the HTTP call, and bind
+    # the arguments against the installed ``Messages.create`` first, so an
+    # argument the SDK dropped fails here instead of in the swallowed
+    # ``except`` inside ``_call_primary``.
+    import inspect
+
+    anthropic = pytest.importorskip("anthropic")
+    from anthropic.resources.messages import Messages
+
+    real = inspect.signature(Messages.create)
+
+    def _create(self, **kwargs):
+        real.bind(self, **kwargs)
+        return SimpleNamespace(
+            content=[anthropic.types.TextBlock.model_construct(type="text", text=" A summary. ")]
+        )
+
+    monkeypatch.setattr(Messages, "create", _create)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")  # pragma: allowlist secret
+    assert Summarizer(SummarizerConfig(backend="primary"))._call_primary("text") == "A summary."

@@ -17,7 +17,7 @@ import json
 import re
 import sqlite3
 from collections import Counter, defaultdict
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Generator, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -39,7 +39,7 @@ class _Store:
 
 
 @contextmanager
-def _open(paths: Sequence[Path]) -> Iterator[list[_Store]]:
+def _open(paths: Sequence[Path]) -> Generator[list[_Store]]:
     stores: list[_Store] = []
     try:
         for path in paths:

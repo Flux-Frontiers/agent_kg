@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-19
+
 ### Added
 
 - `agentkg` Claude Code plugin in `plugin/`: `.claude-plugin/plugin.json`,
@@ -37,6 +39,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   never open the graph and are unchanged.
 - `scripts/install-skill.sh` creates the target repository's conversation
   store with `agentkg stats`, because the MCP server no longer does.
+- The lock is refreshed to current releases, among them anthropic 2.23.0,
+  huggingface-hub 2.8.0, torch 2.16.0, transformers 5.27.1 and ty 1.5.0.
+  The ty rule `unresolved-import` is now named `import-not-found` in
+  `pyproject.toml`, and `outcomes._open` is annotated `Generator`, which
+  ty 1.5 requires of a `@contextmanager`.
 
 ### Removed
 
@@ -47,6 +54,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `plugin/skills/`.
 - The copy of the `dockg` Claude Code skill in `.claude/skills/dockg`. The
   skill now lives in doc_kg at `plugin/skills/dockg/SKILL.md`.
+
+### Fixed
+
+- The `primary` (Anthropic) summarizer no longer passes `temperature`,
+  which the anthropic SDK 2.23.0 does not accept. With that SDK installed,
+  every call raised `TypeError`, and the summarizer fell back to its
+  extractive summary without saying so. `temperature` still applies to the
+  omlx, ollama and openai backends. A new test binds the call's arguments
+  against the installed SDK.
 
 ## [0.17.0] - 2026-12-10
 
