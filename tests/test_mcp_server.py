@@ -314,20 +314,22 @@ def test_explicit_paths_are_honoured(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def _messages(exc: BaseException):
-    """The error and, for an exception group, every error inside it."""
-    yield str(exc)
-    for inner in getattr(exc, "exceptions", ()):
-        yield from _messages(inner)
+def test_a_project_without_a_store_starts_and_nothing_is_created(tmp_path):
+    """Opening the graph would create ``.agentkg/``, which turns the hooks on there.
 
-
-def test_a_project_without_a_store_is_refused_and_nothing_is_created(tmp_path):
-    """Opening the graph would create ``.agentkg/``, which turns the hooks on there."""
+    The server starts in any project; the missing store is each call's error.
+    """
     empty = tmp_path / "empty"
     empty.mkdir()
-    with pytest.raises(BaseException) as info:
-        _session(build_server(empty), lambda c: c.call_tool("stats", {}))
-    text = " ".join(_messages(info.value))
+
+    async def calls(client):
+        listed = await client.list_tools()
+        return listed, await client.call_tool("stats", {})
+
+    listed, result = _session(build_server(empty), calls)
+    assert listed.tools
+    assert result.isError
+    text = result.content[0].text
     assert f"agentkg: no graph at {empty.resolve() / '.agentkg' / 'graph.sqlite'}" in text
     assert f"agentkg stats --repo {empty.resolve()}" in text
     assert list(empty.iterdir()) == []
@@ -345,9 +347,11 @@ def test_a_store_started_with_the_command_the_refusal_names_is_served(tmp_path):
 
 def test_an_explicit_db_decides_whether_there_is_a_store(repo, tmp_path):
     """``--db`` names the graph that is opened, so it is the one that must exist."""
-    with pytest.raises(BaseException) as info:
-        _session(build_server(repo, db=tmp_path / "nope.sqlite"), lambda c: c.list_tools())
-    assert f"agentkg: no graph at {tmp_path / 'nope.sqlite'}" in " ".join(_messages(info.value))
+    missing = _session(
+        build_server(repo, db=tmp_path / "nope.sqlite"), lambda c: c.call_tool("stats", {})
+    )
+    assert missing.isError
+    assert f"agentkg: no graph at {tmp_path / 'nope.sqlite'}" in missing.content[0].text
     assert not (tmp_path / "nope.sqlite").exists()
 
     elsewhere = tmp_path / "elsewhere"
@@ -444,8 +448,11 @@ def test_stdio_subprocess_serves(repo, tmp_path):
     assert f"repo    : {repo.resolve()}" in err
 
 
-def test_stdio_subprocess_refuses_a_project_without_a_store(tmp_path):
-    """What the plugin runs in every project: ``agentkg mcp --repo <project>``."""
+def test_stdio_subprocess_starts_in_a_project_without_a_store(tmp_path):
+    """What the plugin runs in every project: ``agentkg mcp --repo <project>``.
+
+    It starts, serves until its input closes, and creates nothing.
+    """
     empty = tmp_path / "empty"
     empty.mkdir()
     proc = subprocess.run(
@@ -466,6 +473,5 @@ def test_stdio_subprocess_refuses_a_project_without_a_store(tmp_path):
             "AGENTKG_PROFILE_ROOT": str(tmp_path / "profiles"),
         },
     )
-    assert proc.returncode != 0
-    assert f"agentkg stats --repo {empty.resolve()}" in proc.stderr
+    assert proc.returncode == 0, proc.stderr
     assert list(empty.iterdir()) == []
