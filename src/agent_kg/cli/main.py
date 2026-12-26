@@ -1343,14 +1343,14 @@ def _build_mcp_server(repo: Path, db: Path | None, vectors: Path | None, model: 
     return build_server(repo, db, vectors, model)
 
 
-# package= is explicit: an editable install maps no import name to its
-# distribution, so kg_utils cannot find it for --write-plugin. skill= is
-# explicit too: the server is named agentkg but the skill folder is agent-kg,
-# and the generated references/tools.md belongs in plugin/skills/agent-kg/.
 #: Variables the MCP server reads to pick the person, session and profile root.
 #: Codex passes a server only the variables its plugin names.
 MCP_ENV_VARS = ("AGENTKG_PERSON", "AGENTKG_SESSION", "AGENTKG_PROFILE_ROOT")
 
+# package= is explicit: an editable install maps no import name to its
+# distribution, so kg_utils cannot find it for --write-plugin. skill= is
+# explicit too: the server is named agentkg but the skill folder is agent-kg,
+# and the generated references/tools.md belongs in plugin/skills/agent-kg/.
 #: ``agentkg mcp [--repo DIR] [--db FILE] [--vectors FILE] [--model NAME]
 #: [--transport stdio|streamable-http] [--host H] [--port N] [--manifest]``,
 #: the fleet's standard MCP command from kg_utils.mcp.

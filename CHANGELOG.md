@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-26
+
 ### Added
 
 - The `agentkg` plugin also installs in Codex. It forwards `AGENTKG_PERSON`,
@@ -16,6 +18,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Requires `kgmodule-utils>=0.40.0`, for the generated Codex files.
+- The MCP server starts in a project with no store and creates nothing there.
+  Each tool call returns the `no graph` error, or answers from the store that
+  `AGENTKG_REPO` names. In 0.18.0 the server exited instead.
+
+### Removed
+
+- The unused Claude Copilot servers in the repo's own MCP configuration.
 
 ## [0.18.0] - 2026-12-19
 
