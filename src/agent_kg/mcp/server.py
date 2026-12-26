@@ -17,9 +17,10 @@ description, the server's instructions are generated from them, and::
 
 prints the whole list as JSON without opening the graph.
 
-The server starts only for a repository that already has a graph
-(``.agentkg/graph.sqlite``, or the file ``--db`` names). It refuses any other
-and creates nothing there; see :func:`build_server`.
+The server starts in any repository. Where there is no graph
+(``.agentkg/graph.sqlite``, or the file ``--db`` names), each tool call returns
+an error that says how to start one, and nothing is created; see
+:func:`build_server`.
 
 Configuration via environment, as the installers write it:
 
@@ -218,8 +219,8 @@ def build_server(
     The person and the session to resume come from ``AGENTKG_PERSON`` and
     ``AGENTKG_SESSION``, read when a client session opens the graph.
 
-    A repository with no graph is refused at session start and nothing is
-    created in it. ``AgentKG`` creates ``.agentkg/`` when it is constructed, and
+    In a repository with no graph each tool call returns an error and nothing
+    is created. ``AgentKG`` creates ``.agentkg/`` when it is constructed, and
     the auto-ingest hooks fire wherever that directory exists, so serving an
     unprepared project would turn them on there. The check is here, before the
     graph is opened; the one in ``kg_utils.mcp`` runs after, too late for a

@@ -7,7 +7,7 @@
 
 [![Python](https://img.shields.io/badge/python-3.12%20%7C%203.13-blue.svg)](https://www.python.org/)
 [![License: Elastic-2.0](https://img.shields.io/badge/License-Elastic%202.0-blue.svg)](https://www.elastic.co/licensing/elastic-license)
-[![Version](https://img.shields.io/badge/version-0.18.0-blue.svg)](https://github.com/Flux-Frontiers/agent_kg/releases)
+[![Version](https://img.shields.io/badge/version-0.19.0-blue.svg)](https://github.com/Flux-Frontiers/agent_kg/releases)
 [![Poetry](https://img.shields.io/endpoint?url=https://python-poetry.org/badge/v0.json)](https://python-poetry.org/)
 [![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.21250047-blue.svg)](https://zenodo.org/badge/latestdoi/1186774406)
 
@@ -388,9 +388,17 @@ Under the plugin, tools are named `mcp__plugin_agentkg_agentkg__<tool>` and the 
 
 The plugin passes the project directory as `--repo` and sets no environment variables.
 The server serves the `default` profile unless `AGENTKG_PERSON` is set in its
-environment. The server starts only in a project that has a conversation store; in
-any other project it creates nothing. To start a store, run `agentkg stats --repo .`
-in the project, then restart Claude Code.
+environment. In a project with no conversation store, the server creates nothing and
+each tool call returns an error, unless `AGENTKG_REPO` names a store to use instead. To
+start a store, run `agentkg stats --repo .` in the project.
+
+The same plugin installs in Codex, where it forwards `AGENTKG_REPO`, `AGENTKG_PERSON`,
+`AGENTKG_SESSION` and `AGENTKG_PROFILE_ROOT` from your environment:
+
+```bash
+codex plugin marketplace add Flux-Frontiers/KGRAG
+codex plugin add agentkg@flux-frontiers
+```
 
 The plugin does not install the auto-ingest hooks. To install them, see
 [Hooks (Auto-Ingest)](#hooks-auto-ingest).
@@ -408,7 +416,7 @@ from the environment:
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `AGENTKG_REPO` | `.` (the server's working directory) | Repository whose conversation graph the tools read, when `--repo` is not given |
+| `AGENTKG_REPO` | `.` (the server's working directory) | Repository whose conversation graph the tools read, when `--repo` is not given or its project has no store |
 | `AGENTKG_PERSON` | `default` | Profile ID under the profile root |
 | `AGENTKG_PROFILE_ROOT` | `~/.kgrag/profiles` | Directory that holds every person's profile |
 | `AGENTKG_SESSION` | unset | Session UUID to resume |
@@ -596,7 +604,7 @@ Cite AgentKG as:
 
 **APA**
 
-> Suchanek, E. G. (2026). *AgentKG: Conversational Memory as a Knowledge Graph* (Version 0.18.0) [Software]. Flux-Frontiers. https://doi.org/10.5281/zenodo.21250047
+> Suchanek, E. G. (2026). *AgentKG: Conversational Memory as a Knowledge Graph* (Version 0.19.0) [Software]. Flux-Frontiers. https://doi.org/10.5281/zenodo.21250047
 
 **BibTeX**
 
@@ -604,7 +612,7 @@ Cite AgentKG as:
 @software{suchanek_agent_kg,
   author    = {Suchanek, Eric G.},
   title     = {{AgentKG}: Conversational Memory as a Knowledge Graph},
-  version   = {0.18.0},
+  version   = {0.19.0},
   year      = {2026},
   publisher = {Flux-Frontiers},
   url       = {https://github.com/Flux-Frontiers/agent_kg},

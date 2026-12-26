@@ -152,8 +152,8 @@ agentkg mcp              # starts the MCP server (stdio transport); agentkg-mcp 
 agentkg mcp --manifest   # the live tool list as JSON
 ```
 
-The server starts only for a repo that has a store (`.agentkg/graph.sqlite`); anywhere
-else it exits with `agentkg: no graph at <path>` and creates nothing. To start a store,
+In a repo with no store (`.agentkg/graph.sqlite`) the server creates nothing and each
+tool call returns `agentkg: no graph at <path>`. To start a store,
 run `agentkg stats --repo .` there once.
 
 | Tool | Purpose |

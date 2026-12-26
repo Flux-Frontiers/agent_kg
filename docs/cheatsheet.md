@@ -276,8 +276,8 @@ agentkg mcp              # stdio transport
 agentkg mcp --manifest   # the tool list as JSON, without opening the graph
 ```
 
-The server starts only for a repo that has a store (`.agentkg/graph.sqlite`);
-anywhere else it exits with `agentkg: no graph at <path>` and creates nothing.
+In a repo with no store (`.agentkg/graph.sqlite`) the server creates nothing and
+each tool call returns `agentkg: no graph at <path>`.
 To start a store, run `agentkg stats --repo .` there once.
 
 Claude Code plugin (it runs the global tool and replaces an `agent-kg` entry in
