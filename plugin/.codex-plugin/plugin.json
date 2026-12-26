@@ -1,0 +1,21 @@
+{
+  "name": "agentkg",
+  "version": "0.18.0",
+  "description": "Conversational memory as a knowledge graph",
+  "author": {
+    "name": "Eric G. Suchanek, PhD"
+  },
+  "homepage": "https://github.com/Flux-Frontiers/agent_kg",
+  "repository": "https://github.com/Flux-Frontiers/agent_kg",
+  "license": "Elastic-2.0",
+  "keywords": [
+    "knowledge-graph",
+    "conversation-memory",
+    "sqlite-vec",
+    "mcp",
+    "semantic-search",
+    "claude"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.codex-mcp.json"
+}
