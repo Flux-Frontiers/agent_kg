@@ -1347,10 +1347,16 @@ def _build_mcp_server(repo: Path, db: Path | None, vectors: Path | None, model: 
 # distribution, so kg_utils cannot find it for --write-plugin. skill= is
 # explicit too: the server is named agentkg but the skill folder is agent-kg,
 # and the generated references/tools.md belongs in plugin/skills/agent-kg/.
+#: Variables the MCP server reads to pick the person, session and profile root.
+#: Codex passes a server only the variables its plugin names.
+MCP_ENV_VARS = ("AGENTKG_PERSON", "AGENTKG_SESSION", "AGENTKG_PROFILE_ROOT")
+
 #: ``agentkg mcp [--repo DIR] [--db FILE] [--vectors FILE] [--model NAME]
 #: [--transport stdio|streamable-http] [--host H] [--port N] [--manifest]``,
 #: the fleet's standard MCP command from kg_utils.mcp.
-mcp_command = add_mcp_command(cli, _build_mcp_server, package="agent-kg", skill="agent-kg")
+mcp_command = add_mcp_command(
+    cli, _build_mcp_server, package="agent-kg", skill="agent-kg", env_vars=MCP_ENV_VARS
+)
 
 
 if __name__ == "__main__":

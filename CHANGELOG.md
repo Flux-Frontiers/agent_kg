@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The `agentkg` plugin also installs in Codex. It forwards `AGENTKG_PERSON`,
+  `AGENTKG_SESSION` and `AGENTKG_PROFILE_ROOT` to the server, which Codex
+  would otherwise start without them.
+
+### Changed
+
+- Requires `kgmodule-utils>=0.40.0`, for the generated Codex files.
+
 ## [0.18.0] - 2026-12-19
 
 ### Added

@@ -1741,14 +1741,14 @@ torch = ["torch"]
 
 [[package]]
 name = "kgmodule-utils"
-version = "0.39.0"
+version = "0.40.0"
 description = "Shared types, graph store, semantic index, and pipeline base for the KGModule SDK"
 optional = false
 python-versions = "<3.14,>=3.12"
 groups = ["main"]
 files = [
-    {file = "kgmodule_utils-0.39.0-py3-none-any.whl", hash = "sha256:5870aa5b192af9cae180ed90f955b245c6759cd327530706026873e4d5bd6d05"},
-    {file = "kgmodule_utils-0.39.0.tar.gz", hash = "sha256:299ff150d82666c7b747b4308a76cb2994cf82cd4eb035710f7bb02b1078e4ba"},
+    {file = "kgmodule_utils-0.40.0-py3-none-any.whl", hash = "sha256:e4bcd06e787c25c4cbdeeaa498eb0655b5bb89d6dad385f839819a5cecf8277a"},
+    {file = "kgmodule_utils-0.40.0.tar.gz", hash = "sha256:67e19182d414da8002e37fa8c267d7f7950234102927e88e6dec3a51e90860a3"},
 ]
 
 [package.dependencies]
@@ -5519,4 +5519,4 @@ viz = ["pyvis", "streamlit"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<3.14"
-content-hash = "5ce07d5884e836dab36ac90666d24e427875e44fa799676c0b276d13b4668f95"
+content-hash = "4a153a8d4725e0e17db96a1bd61a2925639933aab3697e5d13fa35aca8d31c07"
