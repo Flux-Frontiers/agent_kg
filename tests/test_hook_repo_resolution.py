@@ -233,3 +233,21 @@ def test_inherited_git_location_does_not_redirect_resolution(tmp_path, monkeypat
 
     assert got is not None
     assert Path(got).resolve() == project.resolve()
+
+
+def test_codex_session_resolves_to_the_folder_it_started_in(tmp_path):
+    """Codex sets no project variable and records the folder in ``session_meta``."""
+    project, elsewhere = _git_repo(tmp_path / "project"), _git_repo(tmp_path / "elsewhere")
+    transcript = tmp_path / "rollout.jsonl"
+    meta = {"type": "session_meta", "payload": {"id": "abc", "cwd": str(project)}}
+    transcript.write_text(json.dumps(meta) + "\n")
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "CLAUDE_"))}
+    got = subprocess.run(
+        ["python3", str(_MODULE_PATH), str(transcript)],
+        cwd=elsewhere,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    assert Path(got).resolve() == project.resolve()

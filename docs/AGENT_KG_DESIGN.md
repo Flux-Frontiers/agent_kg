@@ -54,7 +54,7 @@ The UserProfile tree is populated by the **Agent Onboarding Skill** at first run
 | `Entity` | A named thing mentioned | `label`, `kind` (file/function/concept/person/project), `source` |
 | `Task` | A concrete action requested or completed | `description`, `status` (open/in_progress/completed/abandoned) |
 | `Summary` | A compression of a pruned subgraph | `text`, `covers_turns`, `created_at`, `pruning_pass` |
-| `Session` | An imported Claude Code session | `label` (title), `first_seen`, `last_seen`, cost, lines changed and models in `metadata` |
+| `Session` | An imported Claude Code or Codex session | `label` (title), `first_seen`, `last_seen`; client, cost, lines changed and models in `metadata` |
 | `Prompt` | A human prompt from a transcript | `text`, `turn_index`, `category` (intent) |
 | `Event` | A tool call or harness event from a transcript | `label` (tool), `category` (tool/interrupt/api_error/compact/hook), `status` (ok/error/denied/no_result/interrupted/cancelled) |
 

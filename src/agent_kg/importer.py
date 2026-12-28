@@ -129,6 +129,7 @@ def _session_node(facts: SessionFacts, repo_root: str) -> Node:
         first_seen=first,
         last_seen=facts.last_ts or first,
         metadata={
+            "client": facts.client,
             "repo_root": repo_root,
             "git_branch": facts.git_branch,
             "entrypoint": facts.entrypoint,

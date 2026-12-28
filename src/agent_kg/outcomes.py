@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Eric G. Suchanek, PhD. All rights reserved.
 # SPDX-License-Identifier: Elastic-2.0
 
-"""outcomes.py -- what happened in the imported Claude Code sessions.
+"""outcomes.py -- what happened in the imported sessions.
 
 Reads the event layer that ``agentkg import-transcripts`` writes (``session``,
 ``prompt`` and ``event`` nodes) and prints a Markdown report with five

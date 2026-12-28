@@ -1,7 +1,7 @@
 #!/bin/bash
 # AGENT-KG STOP HOOK
 #
-# Claude Code "Stop" hook. After every assistant response:
+# Claude Code and Codex "Stop" hook. After every assistant response:
 #   1. Ingests the assistant turn into the graph, embedding it inline
 #   2. Every CONSOLIDATE_INTERVAL human exchanges, runs `agentkg prune`
 #      asynchronously to compress old turns into summaries
@@ -113,6 +113,12 @@ with open(sys.argv[1]) as f:
     for line in f:
         try:
             entry = json.loads(line)
+            if entry.get('type') == 'event_msg':  # Codex
+                payload = entry['payload']
+                item = payload.get('item') or {}
+                if payload.get('type') == 'user_message' or item.get('type') == 'UserMessage':
+                    count += 1
+                continue
             msg = entry.get('message', {})
             if isinstance(msg, dict) and msg.get('role') == 'user':
                 content = msg.get('content', '')
