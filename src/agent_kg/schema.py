@@ -37,7 +37,7 @@ class NodeKind(StrEnum):
     PROJECT_CONTEXT = "project_context"
     # Personal / biographical
     EDUCATION = "education"
-    # Event layer, imported from Claude Code transcripts
+    # Event layer, imported from Claude Code and Codex transcripts
     SESSION = "session"
     PROMPT = "prompt"
     EVENT = "event"

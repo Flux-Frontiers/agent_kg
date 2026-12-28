@@ -118,7 +118,7 @@ fall back to the fleet-wide defaults shared with the rest of KGRAG (`kg_utils.sy
 | `ollama` | `http://localhost:11434/v1` | `hf.co/unsloth/Qwen3-4B-Instruct-2507-GGUF:Q8_0` | `[local]` extra |
 | `openai` | `https://api.openai.com/v1` | `gpt-4o-mini` | `[local]` extra + `OPENAI_API_KEY` |
 
-The Claude Code stop and pre-compact hooks run `prune` with `SYNTH_BACKEND=omlx`
+The Claude Code and Codex stop and pre-compact hooks run `prune` with `SYNTH_BACKEND=omlx`
 unless the variable is already set, so the tool install they call needs the
 `[local]` extra: `uv tool install "agent-kg[llm,local] @ file:///path/to/agent_kg"`.
 For the omlx backend the hooks also read oMLX's API key from
@@ -188,12 +188,15 @@ sqlite3 ~/.kgrag/profiles/egs/userprofile.sqlite \
 
 ---
 
-## Claude Code Transcripts and Outcomes
+## Claude Code and Codex Transcripts and Outcomes
 
 ```bash
 # Import every transcript; each goes to the store of the repo it was recorded in,
 # and only if that repo has a .agentkg/ store
 agentkg import-transcripts ~/.claude/projects
+
+# The same for Codex sessions
+agentkg import-transcripts ~/.codex/sessions
 
 # Import one project's transcripts into this repo's store
 agentkg import-transcripts ~/.claude/projects/-Users-egs-repos-agent-kg --repo .
@@ -222,6 +225,13 @@ embedding model and writes nothing.
 A transcript whose size has not changed since its import is skipped. Tool
 inputs and outputs are never stored: a Bash call keeps only the names of the
 programs it ran, and a Read or Edit keeps its repo-relative path.
+
+Codex sessions are stored in the same form, so `outcomes` counts both clients
+together. Their shell commands, file changes and subagents carry Claude Code's
+names: `Bash`, `Edit`, `Write` and `Agent`. A subagent's events are stored under
+the call that started it. Two things differ: Codex records tokens but no cost,
+and no session title. Sessions that Codex has archived
+(`~/.codex/archived_sessions`, compressed) are not read.
 
 ---
 
@@ -350,7 +360,16 @@ each `pack()` result a `snippet` whose `start` and `end` are `None`.
 
 ## Hooks (Auto-Ingest Every Prompt)
 
-Add to `.claude/settings.json`:
+Install the shipped hook scripts for all repos:
+
+```bash
+agentkg install-hooks --global   # Claude Code: ~/.claude/settings.json
+agentkg install-hooks --codex    # Codex: ~/.codex/hooks.json
+```
+
+Codex asks you to trust a new or changed hook before it runs it.
+
+To write simpler hooks by hand instead, add to `.claude/settings.json`:
 
 ```json
 {

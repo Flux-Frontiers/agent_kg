@@ -77,3 +77,47 @@ def test_without_force_existing_agentkg_entry_is_kept(repo):
     _install()
 
     assert _commands(_settings(repo), "Stop") == [old["command"]]
+
+
+def test_codex_hooks_file(repo, tmp_path, monkeypatch):
+    """--codex wires the same scripts into ~/.codex/hooks.json, once."""
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    for _ in range(2):
+        result = CliRunner().invoke(cli_main.cli, ["install-hooks", "--codex", "--force"])
+        assert result.exit_code == 0, result.output
+
+    hooks = json.loads((tmp_path / ".codex" / "hooks.json").read_text())
+    assert [
+        Path(c).name
+        for e in ("UserPromptSubmit", "Stop", "PreCompact")
+        for c in _commands(hooks, e)
+    ] == [
+        "agent_kg_user_prompt_hook.sh",
+        "agent_kg_stop_hook.sh",
+        "agent_kg_precompact_hook.sh",
+    ]
+    assert not (tmp_path / ".claude").exists()
+
+
+def test_codex_without_force_leaves_the_file_as_it_is(repo, tmp_path, monkeypatch):
+    """A rewritten entry would lose the trust the user gave it in Codex."""
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    path = tmp_path / ".codex" / "hooks.json"
+    path.parent.mkdir()
+    ours = {
+        event: [{"hooks": [{"type": "command", "command": f"/old/{name}"}]}]
+        for event, name in (
+            ("UserPromptSubmit", "agent_kg_user_prompt_hook.sh"),
+            ("Stop", "agent_kg_stop_hook.sh"),
+            ("PreCompact", "agent_kg_precompact_hook.sh"),
+        )
+    }
+    ours["Stop"].append({"hooks": [OTHER]})
+    path.write_text(json.dumps({"hooks": ours}))
+    before = path.read_bytes()
+    result = CliRunner().invoke(cli_main.cli, ["install-hooks", "--codex"])
+    assert result.exit_code == 0, result.output
+    assert path.read_bytes() == before
+
+    CliRunner().invoke(cli_main.cli, ["install-hooks", "--codex", "--force"])
+    assert OTHER["command"] in _commands(json.loads(path.read_text()), "Stop")

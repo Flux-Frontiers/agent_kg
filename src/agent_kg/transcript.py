@@ -9,6 +9,8 @@ record per line, with subagent transcripts in
 The format is undocumented and changes between Claude Code versions, so all
 knowledge of it lives in this module. Record types this module does not read
 are ignored; malformed lines are counted in :attr:`SessionFacts.problems`.
+Codex sessions are read by :mod:`agent_kg.transcript_codex`; the functions
+here that take a path accept either client's.
 
 Nothing here touches a store. Tool inputs and outputs are read only to derive
 the allowlisted fields in :func:`_tool_meta` and :func:`_error_kind`; no input
@@ -31,7 +33,7 @@ from urllib.parse import urlparse
 
 #: Raise whenever parsing or the kept fields change, so that stores holding
 #: rows from an older parser read every transcript again.
-PARSER_VERSION = 1
+PARSER_VERSION = 2
 
 _INTERRUPT_PREFIX = "[Request interrupted by user"
 _NAME = re.compile(r"^[A-Za-z0-9_.+-]{1,64}$")
@@ -119,8 +121,9 @@ class Event:
 class SessionFacts:
     """Everything kept from one session's transcript files.
 
-    :param session_id: Claude Code session id (the transcript's file stem).
+    :param session_id: The client's session id.
     :param path: Path to the main transcript.
+    :param client: The program that recorded it, ``claude-code`` or ``codex``.
     :param size: Total bytes of the main and subagent transcripts.
     :param last_uuid: uuid of the last record in the main transcript.
     :param cwd: First recorded working directory.
@@ -139,6 +142,7 @@ class SessionFacts:
 
     session_id: str
     path: Path
+    client: str = "claude-code"
     size: int = 0
     last_uuid: str = ""
     cwd: str = ""
@@ -161,21 +165,38 @@ def iter_transcripts(root: str | os.PathLike[str]) -> Iterator[Path]:
     :param root: A transcript file, or a directory searched recursively.
     :return: Iterator of ``.jsonl`` paths.
     """
+    from agent_kg.transcript_codex import codex_meta, is_subagent  # noqa: PLC0415 -- circular
+
     root = Path(root)
-    if root.is_file():
-        yield root
-        return
-    for path in sorted(root.rglob("*.jsonl")):
-        if "subagents" not in path.parts:
+    for path in [root] if root.is_file() else sorted(root.rglob("*.jsonl")):
+        if "subagents" in path.parts and path != root:
+            continue
+        meta = codex_meta(path)
+        if meta is None or not is_subagent(meta):
             yield path
+
+
+def session_id(path: str | os.PathLike[str]) -> str:
+    """Return the id of the session a transcript records.
+
+    :param path: The main transcript.
+    """
+    from agent_kg.transcript_codex import codex_meta  # noqa: PLC0415 -- circular
+
+    meta = codex_meta(Path(path))
+    return meta["id"] if meta else Path(path).stem
 
 
 def transcript_size(path: str | os.PathLike[str]) -> int:
     """Return the total bytes of a session's main and subagent transcripts.
 
-    :param path: The main ``<session-id>.jsonl`` file.
+    :param path: The main transcript.
     """
+    from agent_kg.transcript_codex import codex_meta, rollout_files  # noqa: PLC0415 -- circular
+
     path = Path(path)
+    if codex_meta(path):
+        return sum(f.stat().st_size for f in rollout_files(path))
     sub_dir = path.with_suffix("") / "subagents"
     subs = sub_dir.glob("agent-*.jsonl") if sub_dir.is_dir() else []
     return path.stat().st_size + sum(s.stat().st_size for s in subs)
@@ -671,10 +692,17 @@ class _Reader:
 def read_session(path: str | os.PathLike[str]) -> SessionFacts:
     """Read a session's main transcript and its subagent transcripts.
 
-    :param path: The main ``<session-id>.jsonl`` file.
+    :param path: The main transcript.
     :return: The session's facts.
     """
+    from agent_kg.transcript_codex import (  # noqa: PLC0415 -- circular
+        codex_meta,
+        read_codex_session,
+    )
+
     path = Path(path)
+    if codex_meta(path):
+        return read_codex_session(path)
     facts = SessionFacts(session_id=path.stem, path=path, size=path.stat().st_size)
     reader = _Reader(facts)
     reader.read(path)

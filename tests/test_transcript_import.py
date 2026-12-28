@@ -224,7 +224,7 @@ def test_session_node(repo):
     assert node.metadata["cost_usd"] == 1.25
     assert node.metadata["models"]["claude-opus-5-5"]["output"] == 50
     assert node.metadata["repo_root"] == str(repo)
-    assert node.metadata["transcript"]["parser_version"] == 1
+    assert node.metadata["transcript"]["parser_version"] == 2
 
 
 def test_reimport_is_skipped_and_force_changes_nothing(repo):

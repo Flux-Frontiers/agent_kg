@@ -5,7 +5,7 @@
 
 Commands:
   init          — Download embedding model and create profile directory (run first)
-  install-hooks — Install pre-commit hook and/or Claude Code auto-ingest hooks
+  install-hooks — Install pre-commit hook and/or Claude Code and Codex auto-ingest hooks
   ingest   — Add a turn to the conversation graph
   query    — Semantic search over the graph
   pack     — Extract context snippets
@@ -15,7 +15,7 @@ Commands:
   analyze  — Full Markdown analysis report
   sessions — List all sessions
   snapshot — Capture a snapshot
-  import-transcripts -- Import Claude Code transcripts as an event layer
+  import-transcripts -- Import Claude Code and Codex transcripts as an event layer
   outcomes -- Report tool failures, denials, corrections, cost and friction
   onboard      — Run the UserProfile onboarding interview
   profile      — Show the UserProfile
@@ -318,10 +318,10 @@ def stats(repo: str, person: str) -> None:
 )
 @click.option("--force", is_flag=True, help="Read transcripts the store already holds.")
 def import_transcripts(paths: tuple[str, ...], repo: str | None, force: bool) -> None:
-    """Import Claude Code transcripts as session, prompt and event nodes.
+    """Import Claude Code and Codex transcripts as session, prompt and event nodes.
 
-    Each PATH is a session transcript (``<session-id>.jsonl``) or a directory
-    searched for them, such as ``~/.claude/projects``. A transcript goes to the
+    Each PATH is a session transcript or a directory searched for them, such as
+    ``~/.claude/projects`` or ``~/.codex/sessions``. A transcript goes to the
     store of the repository it was recorded in, and only if that store exists.
     """
     from collections import Counter  # noqa: PLC0415
@@ -343,7 +343,7 @@ def import_transcripts(paths: tuple[str, ...], repo: str | None, force: bool) ->
                 store_dir, importer.open_store(store_dir)
             )
             mark = importer.watermark(transcript.transcript_size(path))
-            if not force and importer.is_current(store, path.stem, mark):
+            if not force and importer.is_current(store, transcript.session_id(path), mark):
                 skipped += 1
                 continue
             facts = transcript.read_session(path)
@@ -965,10 +965,18 @@ exit 0
     is_flag=True,
     help="Install Claude Code hooks into ~/.claude/settings.json (all repos).",
 )
-def install_hooks(repo: str, force: bool, claude_hooks: bool, global_hooks: bool) -> None:
-    """Install AgentKG hooks: git pre-commit and/or Claude Code auto-ingest.
+@click.option(
+    "--codex",
+    "codex_hooks",
+    is_flag=True,
+    help="Install the same hooks into ~/.codex/hooks.json (all repos).",
+)
+def install_hooks(
+    repo: str, force: bool, claude_hooks: bool, global_hooks: bool, codex_hooks: bool
+) -> None:
+    """Install AgentKG hooks: git pre-commit and/or Claude Code and Codex auto-ingest.
 
-    Git pre-commit hook (always installed unless --claude/--global only):
+    Git pre-commit hook (always installed unless --claude/--global/--codex only):
       Rebuilds CodeKG/DocKG indices and captures snapshots before each commit.
       Skip with: AGENTKG_SKIP_SNAPSHOT=1 git commit ...
 
@@ -983,6 +991,10 @@ def install_hooks(repo: str, force: bool, claude_hooks: bool, global_hooks: bool
                             compaction so no turns are lost
 
       Use --claude for this repo only, --global for all repos.
+
+    Codex hooks (--codex):
+      Wires the same three scripts into ~/.codex/hooks.json for all repos.
+      Codex asks you to trust a new or changed hook before it runs.
     """
     import importlib.resources
     import json
@@ -992,7 +1004,7 @@ def install_hooks(repo: str, force: bool, claude_hooks: bool, global_hooks: bool
     git_dir = repo_root / ".git"
 
     # ── Deploy hook scripts to ~/.agentkg/hooks/ ─────────────────────────────
-    if claude_hooks or global_hooks:
+    if claude_hooks or global_hooks or codex_hooks:
         deploy_dir = _HOOKS_DEPLOY_DIR
         deploy_dir.mkdir(parents=True, exist_ok=True)
 
@@ -1027,6 +1039,8 @@ def install_hooks(repo: str, force: bool, claude_hooks: bool, global_hooks: bool
         targets.append(Path.home() / ".claude" / "settings.json")
     if claude_hooks:
         targets.append(repo_root / ".claude" / "settings.json")
+    if codex_hooks:
+        targets.append(Path.home() / ".codex" / "hooks.json")
 
     for settings_path in targets:
         settings_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1067,14 +1081,15 @@ def install_hooks(repo: str, force: bool, claude_hooks: bool, global_hooks: bool
 
         if updated:
             settings_path.write_text(json.dumps(existing, indent=2) + "\n")
-            click.echo(f"OK Claude Code hooks written to: {settings_path}")
+            client = "Codex" if settings_path.name == "hooks.json" else "Claude Code"
+            click.echo(f"OK {client} hooks written to: {settings_path}")
             click.echo("  UserPromptSubmit + Stop + PreCompact wired to ~/.agentkg/hooks/")
         else:
             click.echo(f"  No changes needed in {settings_path}.")
 
     # ── Git pre-commit hook ───────────────────────────────────────────────────
-    if claude_hooks or global_hooks:
-        # If only doing Claude hooks, skip git hook unless --repo was explicitly set
+    if claude_hooks or global_hooks or codex_hooks:
+        # If only doing agent hooks, skip git hook unless --repo was explicitly set
         if repo == ".":
             return
 

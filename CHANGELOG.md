@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `import-transcripts` reads Codex sessions (`~/.codex/sessions`) into the same
+  session, prompt and event nodes as Claude Code's. Events of a Codex subagent
+  are stored under the call that started it, and the history its file copies
+  from the parent is not counted twice. Session nodes record their `client`.
+- `install-hooks --codex` wires the three hook scripts into
+  `~/.codex/hooks.json`.
+
+### Changed
+
+- Transcripts already imported are read once more, to record the client.
+
+### Fixed
+
+- The Stop hook imported every Codex session as an empty one, named after the
+  file instead of the session, and counted no prompts in it, so old Codex turns
+  were pruned only before a compaction. Takes effect once
+  `agentkg install-hooks --force`, with `--global` or `--codex`, has replaced
+  the deployed scripts.
+- Hooks and imports find a Codex session's repository from the folder it
+  started in. The hooks used the current folder, and an import skipped the
+  session.
+
 ## [0.19.0] - 2026-12-26
 
 ### Added

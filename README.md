@@ -42,9 +42,9 @@ Embeddings use `BAAI/bge-small-en-v1.5` (384-dim) via `sentence-transformers` + 
 - **Context assembly** — token-budgeted context block built from the graph for LLM prompt injection
 - **KG Context Pruning** — old turns compressed into Summary nodes when the graph grows large
 - **Temporal snapshots** — point-in-time JSON snapshots for diffing session state
-- **Session outcomes** -- `import-transcripts` reads Claude Code transcripts into session, prompt and event nodes (tool failures, permission denials, interrupts, cost), and `outcomes` reports on them; no tool input or output is stored
+- **Session outcomes** -- `import-transcripts` reads Claude Code and Codex transcripts into session, prompt and event nodes (tool failures, permission denials, interrupts, cost), and `outcomes` reports on them; no tool input or output is stored
 - **MCP server** — exposes the full query pipeline as structured tools for AI agent integration
-- **Script-based hooks** — three Claude Code hooks (UserPromptSubmit, Stop, PreCompact) deployed as shell scripts via `install-hooks`
+- **Script-based hooks** — three hooks for Claude Code and Codex (UserPromptSubmit, Stop, PreCompact) deployed as shell scripts via `install-hooks`
 - **One-line installer** -- `install-skill.sh` provisions the agent skill files, the `/agentkg` slash command, the hooks, the embedding model, and the MCP configs for Claude Code, Kilo Code, GitHub Copilot, and Cline
 
 ---
@@ -112,7 +112,7 @@ username and is only needed for profile-scoped commands (`init`, `onboard`, `pro
 | Command | Description |
 |---|---|
 | `agentkg init` | Download embedding model and create profile directory (run first) |
-| `agentkg install-hooks` | Deploy hook scripts and wire Claude Code settings.json |
+| `agentkg install-hooks` | Deploy hook scripts and wire them into Claude Code (`--global`, `--claude`) or Codex (`--codex`) |
 | `agentkg onboard` | Run the structured UserProfile onboarding interview |
 | `agentkg profile` | Show the UserProfile as Markdown |
 | `agentkg ingest` | Add a turn to the conversation graph |
@@ -123,7 +123,7 @@ username and is only needed for profile-scoped commands (`init`, `onboard`, `pro
 | `agentkg analyze` | Print a full Markdown analysis report |
 | `agentkg sessions` | List all sessions for this repo |
 | `agentkg snapshot` | Capture a point-in-time snapshot |
-| `agentkg import-transcripts PATH...` | Import Claude Code transcripts as session, prompt and event nodes |
+| `agentkg import-transcripts PATH...` | Import Claude Code and Codex transcripts as session, prompt and event nodes |
 | `agentkg outcomes` | Report tool failures, denials, corrections, cost and friction; `--repo` repeats, `--since YYYY-MM-DD`, `--rules` adds corrections that resemble a rule already written down |
 | `agentkg mcp` | Start the MCP server (stdio or streamable-HTTP); `--manifest` prints its tools |
 
@@ -295,7 +295,7 @@ uv pip install --python "$(dirname "$(command -v agentkg)")/python" \
 | `style` | Formatting/docstring/verbosity preferences (profile) |
 | `context` | Role, machine, projects context (profile) |
 | `education` | Educational background entries (profile) |
-| `session` | One imported Claude Code session: title, branch, cost, lines changed, models, linked PRs |
+| `session` | One imported Claude Code or Codex session: client, title, branch, cost, lines changed, models, linked PRs |
 | `prompt` | One human prompt from a transcript, tags stripped, with its intent |
 | `event` | A tool call (status, error kind, exit code, denial) or an interrupt, compaction, API error or hook timeout |
 
@@ -400,7 +400,7 @@ codex plugin marketplace add Flux-Frontiers/KGRAG
 codex plugin add agentkg@flux-frontiers
 ```
 
-The plugin does not install the auto-ingest hooks. To install them, see
+The plugin does not install the auto-ingest hooks, in either client. To install them, see
 [Hooks (Auto-Ingest)](#hooks-auto-ingest).
 
 To regenerate the plugin's files after changing a tool, run
@@ -494,7 +494,8 @@ Without `embedder=`, `AgentKG` loads its model on first use.
 
 ## Hooks (Auto-Ingest)
 
-AgentKG ships three Claude Code hook scripts that are deployed by the installer:
+AgentKG ships three hook scripts, used by both Claude Code and Codex, that are deployed by
+the installer:
 
 | Hook | Script | What it does |
 |---|---|---|
@@ -511,17 +512,22 @@ agentkg install-hooks --global
 # Or wire into .claude/settings.json for this repo only
 agentkg install-hooks --claude
 
+# Wire the same scripts into ~/.codex/hooks.json (all repos)
+agentkg install-hooks --codex
+
 # Replace agentkg's own scripts and hook entries (other tools' hooks are kept)
 agentkg install-hooks --global --force
 ```
 
-`install-skill.sh` runs this step for you. Use `agentkg install-hooks` directly to
+Codex asks you to trust a new or changed hook before it runs it.
+
+`install-skill.sh` runs this step for Claude Code. Use `agentkg install-hooks` directly to
 change the hook wiring without re-running the full installer.
 
 The installer:
 1. Copies the three `.sh` scripts and the `resolve_repo_root.py` helper from the
    package into `~/.agentkg/hooks/` (executable)
-2. Merges `UserPromptSubmit`, `Stop`, and `PreCompact` entries into the target `settings.json`
+2. Merges `UserPromptSubmit`, `Stop`, and `PreCompact` entries into the target `settings.json` or `hooks.json`
 
 The scripts are portable. Each resolves the repository from the session transcript
 using `resolve_repo_root.py`, falls back to `git rev-parse --show-toplevel`, and only

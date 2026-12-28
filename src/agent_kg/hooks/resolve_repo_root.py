@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Eric G. Suchanek, PhD. All rights reserved.
 # SPDX-License-Identifier: Elastic-2.0
 
-"""Resolve the repository a Claude Code session belongs to.
+"""Resolve the repository a Claude Code or Codex session belongs to.
 
 A hook process inherits whatever working directory the agent's shell last moved
 to. Deriving the repo from that directory points the conversation graph -- and,
@@ -48,7 +48,9 @@ def first_transcript_cwd(transcript_path: str | os.PathLike[str]) -> str | None:
                 except ValueError:
                     continue
                 if isinstance(entry, dict):
-                    cwd = entry.get("cwd")
+                    # Codex records it in the payload of its session_meta record.
+                    meta = entry.get("payload") if entry.get("type") == "session_meta" else None
+                    cwd = (meta if isinstance(meta, dict) else entry).get("cwd")
                     if isinstance(cwd, str) and cwd:
                         return cwd
     except OSError:
