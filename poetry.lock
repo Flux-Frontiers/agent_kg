@@ -1741,14 +1741,14 @@ torch = ["torch"]
 
 [[package]]
 name = "kgmodule-utils"
-version = "0.40.0"
+version = "0.41.0"
 description = "Shared types, graph store, semantic index, and pipeline base for the KGModule SDK"
 optional = false
 python-versions = "<3.14,>=3.12"
 groups = ["main"]
 files = [
-    {file = "kgmodule_utils-0.40.0-py3-none-any.whl", hash = "sha256:e4bcd06e787c25c4cbdeeaa498eb0655b5bb89d6dad385f839819a5cecf8277a"},
-    {file = "kgmodule_utils-0.40.0.tar.gz", hash = "sha256:67e19182d414da8002e37fa8c267d7f7950234102927e88e6dec3a51e90860a3"},
+    {file = "kgmodule_utils-0.41.0-py3-none-any.whl", hash = "sha256:6ffff3781feb2b836adc385556d8fcd56e25305eb60f03ac27be29a1d49bdb53"},
+    {file = "kgmodule_utils-0.41.0.tar.gz", hash = "sha256:3540b592035e7aac3f01f4d6c21ae88433e0b0846bbfe32911404c24ad441941"},
 ]
 
 [package.dependencies]
